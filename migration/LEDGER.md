@@ -5,6 +5,8 @@ Statuses: `not started` → `in progress` → `ported (tests green)` → `verifi
 
 ## v2.1 redesign (2026-11-26) — SUPERSEDES selected parity surfaces
 
+**Status: merged — PR #25 (`86afef3`).** JVM 235 · e2e 46/46 on CI.
+
 The maintainer approved implementing the v2.1 artboard
 (`.lavish/penny-v21-artboard.html`: 15 core screens + 6 state screens,
 "implement fully") as a deliberate redesign of the Flutter-parity app.
@@ -689,7 +691,7 @@ implementation.
   markdown reply, numbered chats keep separate history, empty input + bottom
   bar). Screenshot `migration/shots/slice015-chat.png`.
 
-### 016 — v2.1 Warm Terracotta redesign (artboard → app)
+### 016 — v2.1 Warm Terracotta redesign (artboard → app) — merged, PR #25 (`86afef3`)
 
 Source of truth: `.lavish/penny-v21-artboard.html` (gitignored Lavish
 artboard; frame numbers cited below). One branch, maintainer-approved full
