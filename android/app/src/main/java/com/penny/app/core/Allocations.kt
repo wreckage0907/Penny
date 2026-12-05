@@ -6,9 +6,8 @@ package com.penny.app.core
  * the month's recorded goal; non-SIP goals (a Penny AI emergency-fund move)
  * reduce the unallocated remainder without pretending to be invested.
  *
- * New behaviour — the Flutter app had no notion of allocations. A real
- * implementation would need a backend store; until then the in-memory fake
- * is the only implementation.
+ * New behaviour — the Flutter app had no notion of allocations. Connected
+ * mode stores them on the Penny API ([HttpAllocationStore], slice B3).
  */
 enum class AllocationKind { SIP, GOAL }
 

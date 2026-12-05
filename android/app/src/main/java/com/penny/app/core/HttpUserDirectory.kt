@@ -76,8 +76,11 @@ class HttpUserDirectory(
      * delete-account attempt removed it and then failed a later step. A
      * retry must reach DELETE /auth/me instead of stopping here forever.
      */
-    override suspend fun deleteUser(username: String): Boolean =
-        client.send(request("/onboarding/$username", "DELETE")).code.let { it == 200 || it == 404 }
+    override suspend fun deleteUser(username: String): Boolean {
+        // `DELETE /onboarding/` (an empty name) 404s, which would count as done.
+        if (!isValidUsername(username)) return false
+        return client.send(request("/onboarding/$username", "DELETE")).code.let { it == 200 || it == 404 }
+    }
 
     override suspend fun updateCustomClaims(uid: String, username: String, fullName: String): Boolean =
         client.send(request("/update-custom-claims/$uid", "PUT", buildJsonObject {

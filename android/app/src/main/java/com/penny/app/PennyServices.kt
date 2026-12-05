@@ -25,6 +25,12 @@ import com.penny.app.core.SessionStore
 import com.penny.app.core.InMemorySessionStore
 import com.penny.app.core.HttpUserDirectory
 import com.penny.app.core.HttpAuthService
+import com.penny.app.core.HttpAllocationStore
+import com.penny.app.core.HttpLearnStore
+import com.penny.app.core.HttpTransactionMeta
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.penny.app.core.pennyHttpClient
 import com.penny.app.core.FakeAuthService
@@ -99,9 +105,10 @@ class PennyServices(
          * Connected to the Postgres-backed Penny API (backend/penny_api):
          * B1 expenses + income through the 002 [ExpenseService]; B2 real
          * accounts ([HttpAuthService], session kept in [sessions]) and the
-         * onboarding profile ([HttpUserDirectory]), every call carrying the
-         * signed-in user's token. Still fakes: profile pictures, transaction
-         * meta, allocations, learning, market, chat. Nothing is seeded.
+         * onboarding profile ([HttpUserDirectory]); B3 transaction details,
+         * allocations and the learning journey. Every call carries the
+         * signed-in user's token. Still fakes: profile pictures, market,
+         * chat. Nothing is seeded.
          */
         fun connected(
             apiUrl: String,
@@ -121,10 +128,14 @@ class PennyServices(
                     clients.getOrPut(username) { ExpenseService(base, username, client, auth::token) }
                 }
             }
+            // Lives as long as the services (the process): follows sign-in/out.
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             return PennyServices(
                 auth, HttpUserDirectory(base, auth::token, client),
                 expenses = expenses,
-                learn = InMemoryLearnStore(LearnStores.demo(today)),
+                meta = HttpTransactionMeta(base, auth::token, client),
+                allocations = HttpAllocationStore(base, auth::token, client),
+                learn = HttpLearnStore(base, auth::credentials, auth.state, scope, client),
             )
         }
 

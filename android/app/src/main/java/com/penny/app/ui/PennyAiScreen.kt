@@ -169,19 +169,22 @@ fun PennyAiScreen(services: PennyServices, navigate: (String) -> Unit) {
         val u = user ?: return
         val today = LocalDate.now()
         val month = ExpenseDashboardText.initialMonth(today.monthValue)
+        val thread = current
+        history[thread] = ChatLogic.startRecording(history[thread] ?: emptyList(), proposal) ?: return
         scope.launch {
-            services.allocations.record(
-                u,
-                Allocation(AllocationKind.GOAL, "Emergency Fund", proposal.amount, today.year, month),
-            )
-            val base = history[current] ?: emptyList()
-            val confirmed = base.toMutableList()
-            val i = confirmed.indexOfFirst { it.proposal == proposal }
-            if (i >= 0) confirmed[i] = confirmed[i].copy(
-                text = "Allocation recorded: ${Inr.plain(proposal.amount)} → ${proposal.toLabel}.",
-                proposal = null,
-            )
-            history[current] = confirmed
+            val recorded = try {
+                services.allocations.record(
+                    u,
+                    Allocation(AllocationKind.GOAL, "Emergency Fund", proposal.amount, today.year, month),
+                )
+                true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e // the screen left; not a failure the card should show
+            } catch (e: Exception) {
+                false
+            }
+            val base = history[thread] ?: emptyList()
+            history[thread] = if (recorded) ChatLogic.recorded(base, proposal) else ChatLogic.recordFailed(base, proposal)
         }
     }
 
@@ -240,13 +243,9 @@ fun PennyAiScreen(services: PennyServices, navigate: (String) -> Unit) {
                 when {
                     message.proposal != null -> ActionCard(
                         message.proposal!!,
+                        error = message.error,
                         onCancel = {
-                            val base = history[current] ?: emptyList()
-                            history[current] = base.map {
-                                if (it.proposal == message.proposal) {
-                                    it.copy(text = "Allocation cancelled. No budget change was made.", proposal = null)
-                                } else it
-                            }
+                            history[current] = ChatLogic.cancel(history[current] ?: emptyList(), message.proposal!!)
                         },
                         onConfirm = { confirmProposal(message.proposal!!) },
                     )
@@ -407,6 +406,7 @@ private fun ErrorNotice(onRetry: () -> Unit) {
 @Composable
 private fun ActionCard(
     proposal: ChatLogic.Proposal,
+    error: String?,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
 ) {
@@ -421,6 +421,9 @@ private fun ActionCard(
                 Modifier.padding(top = 8.dp),
                 boldParts = listOf("No money moves at your bank."),
             )
+            if (error != null) {
+                Text(error, color = PennyPalette.neg, style = TextStyle(fontSize = 13.sp), modifier = Modifier.padding(top = 8.dp).tag("ai-action-error"))
+            }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PennyButton("Cancel", onCancel, Modifier.weight(1f), kind = BtnKind.SECONDARY, tag = "ai-action-cancel")
                 PennyButton("Confirm ${Inr.plain(proposal.amount)}", onConfirm, Modifier.weight(1f), tag = "ai-action-confirm")

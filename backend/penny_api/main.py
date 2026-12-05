@@ -6,7 +6,8 @@ Run locally (from `backend/`):
 
 Slice B1 serves `/expenses` and `/income`; B2 adds accounts (`/auth/*`),
 the onboarding profile and custom claims, and requires the owner's token on
-B1's routes. The legacy Firebase app keeps serving everything else.
+B1's routes; B3 adds transaction details, allocations and learning progress
+(`/meta`, `/allocations`, `/learn/me`). The legacy Firebase app keeps serving everything else.
 
 `PENNY_JWT_SECRET` (32+ characters) signs the tokens; the app refuses to
 start without it.
@@ -30,6 +31,7 @@ from .db import Database, make_engine
 from .ledger import build_router
 from .models import OWNER_FKS, Base
 from .security import Tokens
+from . import user_state
 
 log = logging.getLogger("uvicorn.error")
 
@@ -52,9 +54,12 @@ def create_app(
         yield
 
     app = FastAPI(title="Penny API", lifespan=lifespan)
-    accounts, _, require_owner = build_accounts(database.session, tokens, clock, send_reset_code)
+    accounts, current_user, require_owner, current_writer = build_accounts(
+        database.session, tokens, clock, send_reset_code,
+    )
     app.include_router(accounts)
     app.include_router(build_router(database.session, require_owner))
+    app.include_router(user_state.build_router(database.session, require_owner, current_user, current_writer))
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError):

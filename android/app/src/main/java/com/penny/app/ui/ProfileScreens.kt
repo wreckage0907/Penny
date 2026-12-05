@@ -45,7 +45,9 @@ import com.penny.app.core.LearnState
 import com.penny.app.core.PlanMath
 import com.penny.app.core.ProfileExtras
 import com.penny.app.core.ProfileFlows
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -385,7 +387,8 @@ private fun DeleteAccountModal(
                         ProfileFlows.DeletionResult.Failed(e.toString())
                     }
                     when (result) {
-                        ProfileFlows.DeletionResult.Deleted -> onDeleted()
+                        // Navigation must run on the main thread (the B2 login fix).
+                        ProfileFlows.DeletionResult.Deleted -> withContext(Dispatchers.Main) { onDeleted() }
                         ProfileFlows.DeletionResult.WrongPassword -> {
                             busy = false
                             error = "That password doesn't match. Try again."

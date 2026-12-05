@@ -232,3 +232,42 @@ def test_reads_do_not_wait_behind_an_account_lock(engine, pg_app):
                 pool.shutdown(wait=True)
         assert len(done) == 2, "reads waited behind the account lock"
         assert [r.result().status_code for r in reads] == [200, 200]
+
+
+# --- B3 ---------------------------------------------------------------------------
+
+def test_b3_writes_that_find_the_account_deleted_are_401s(engine, pg_app):
+    """Each write waits on the account row while it is being deleted, then
+    answers like a revoked token: never a 500, never an orphan row. (The
+    owner FK alone already guarantees this outcome — its check waits on the
+    held row and fails at commit; the share-lock writes take is B2's
+    convention, which also refuses a token revoked mid-request.)"""
+    writes = {
+        "meta": lambda c, u, a: c.put(f"/meta/{u}", headers=a, json={
+            "year": 2024, "month": "May", "category": "F", "name": "x", "payment": "UPI"}),
+        "allocation": lambda c, u, a: c.post(f"/allocations/{u}", headers=a, json={
+            "kind": "SIP", "label": "SIP", "amount": 1, "year": 2024, "month": "May"}),
+        "learn": lambda c, u, a: c.put("/learn/me", headers=a, json={"state": {"coins": 1}}),
+    }
+    with TestClient(pg_app) as c:
+        for name, write in writes.items():
+            username = f"gone{name}"
+            auth = _account(c, username)
+            r = _deleted_mid_request(engine, c, auth, lambda: write(c, username, auth))
+            assert r.status_code == 401, (name, r.text)
+    with engine.connect() as db:
+        for table in ("tx_meta", "allocations", "learn_states"):
+            assert db.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 0, table
+
+
+def test_concurrent_detail_puts_for_one_expense_all_succeed(new):
+    results = _hammer(new, lambda c, i: c.put("/meta/new", json={
+        "year": 2024, "month": "May", "category": "F", "name": "x", "day": i + 1, "payment": "UPI"}))
+    assert [r.status_code for r in results] == [200] * N
+    assert len(new.get("/meta/new", params={"year": 2024, "month": "May"}).json()["entries"]) == 1
+
+
+def test_concurrent_first_learning_saves_all_succeed(new):
+    results = _hammer(new, lambda c, i: c.put("/learn/me", json={"state": {"coins": i}}))
+    assert [r.status_code for r in results] == [200] * N
+    assert new.get("/learn/me").json()["state"]["coins"] in range(N)

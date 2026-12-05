@@ -24,7 +24,8 @@ equality, exactly like the Python float it replaces.
 """
 from typing import Optional
 
-from sqlalchemy import BigInteger, Boolean, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 EXPENSES_DOC = "expenses"
@@ -49,7 +50,10 @@ def _owner_fk(table: str) -> ForeignKey:
 # The constraints a write racing account deletion can trip (main.py turns
 # exactly these into 401; any other integrity error stays a 500).
 OWNER_FKS = frozenset(
-    f"{t}_owner_fkey" for t in ("ledger_docs", "expenses", "incomes", "profiles", "reset_codes")
+    f"{t}_owner_fkey" for t in (
+        "ledger_docs", "expenses", "incomes", "profiles", "reset_codes",
+        "tx_meta", "allocations", "learn_states",
+    )
 )
 
 
@@ -138,3 +142,55 @@ class ResetCodeRow(Base):
     expires_at: Mapped[float] = mapped_column(Float(precision=53))
     superseded: Mapped[bool] = mapped_column(Boolean, default=False)
     attempts: Mapped[int] = mapped_column(Integer, default=0)  # wrong codes tried
+
+
+# --- B3: v2.1 state that had only in-memory fakes -----------------------------
+# New behaviour (the Flutter app had none of it): the Quick Log day /
+# subcategory / payment of a transaction, recorded SIP / goal allocations,
+# and the learning journey. Per-user like the ledger: deleting the account
+# (or its data, DELETE /onboarding) removes them.
+
+
+class TxMetaRow(Base):
+    """TransactionMeta: display details keyed like the expense they describe.
+
+    Keyed by name, as the legacy ledger identifies expenses (DELETE takes a
+    name). Deleting an expense leaves its row behind, as the in-memory fake
+    did: re-adding the same name in the same month shows the old details.
+    """
+    __tablename__ = "tx_meta"
+
+    user_id: Mapped[str] = mapped_column(String, _owner_fk("tx_meta"), primary_key=True)
+    year: Mapped[int] = mapped_column(BigId, primary_key=True)
+    month: Mapped[str] = mapped_column(String, primary_key=True)
+    category: Mapped[str] = mapped_column(String, primary_key=True)
+    name: Mapped[str] = mapped_column(String, primary_key=True)
+    day: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    subcategory: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    payment: Mapped[str] = mapped_column(String)
+
+
+class AllocationRow(Base):
+    __tablename__ = "allocations"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)  # insertion order
+    user_id: Mapped[str] = mapped_column(String, _owner_fk("allocations"), index=True)
+    year: Mapped[int] = mapped_column(BigId)
+    month: Mapped[str] = mapped_column(String)
+    kind: Mapped[str] = mapped_column(String)  # "SIP" | "GOAL"
+    label: Mapped[str] = mapped_column(String)
+    amount: Mapped[float] = mapped_column(Float(precision=53))
+
+
+class LearnStateRow(Base):
+    """The app's LearnState, stored whole: the rules live in the app
+    (LearnRules) and the server only keeps each account's latest copy.
+    Keyed by account, not username: progress is the person's."""
+    __tablename__ = "learn_states"
+
+    uid: Mapped[str] = mapped_column(
+        String, ForeignKey("users.uid", ondelete="CASCADE", deferrable=True, initially="DEFERRED",
+                           name="learn_states_owner_fkey"), primary_key=True,
+    )
+    state: Mapped[dict] = mapped_column(JSON().with_variant(JSONB(), "postgresql"))

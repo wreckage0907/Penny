@@ -50,7 +50,7 @@ class HttpAuthService(
     private val store: SessionStore,
     private val client: OkHttpClient = pennyHttpClient(),
 ) : AuthService, ServerSideLogin {
-    private var session: StoredSession? = store.read()
+    @Volatile private var session: StoredSession? = store.read()
 
     private val _state = MutableStateFlow<AuthState>(
         session?.let { AuthState.SignedIn(PennyUser(it.uid, it.email)) } ?: AuthState.SignedOut,
@@ -59,6 +59,9 @@ class HttpAuthService(
 
     /** The bearer token for other Penny API clients (null = signed out). */
     fun token(): String? = session?.token
+
+    /** (uid, token) of the signed-in account, read together (null = signed out). */
+    fun credentials(): Pair<String, String>? = session?.let { it.uid to it.token }
 
     override val supportsSocialSignIn: Boolean get() = false
 

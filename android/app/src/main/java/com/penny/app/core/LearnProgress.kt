@@ -1,6 +1,12 @@
 package com.penny.app.core
 
 import java.time.LocalDate
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * v2.1 learning journey state and rules (artboard frames 09–12): a gated
@@ -12,10 +18,13 @@ import java.time.LocalDate
  * gating (LEDGER 003: "Grading = reveal-only"). The maintainer approved
  * implementing it fully for the redesign.
  */
+@Serializable
 data class LessonKey(val unit: String, val index: Int)
 
+@Serializable
 data class QuizAnswer(val questionIndex: Int, val optionIndex: Int, val correct: Boolean)
 
+@Serializable
 data class QuizSession(
     val unit: String,
     val total: Int,
@@ -27,6 +36,8 @@ data class QuizSession(
     fun answerOf(questionIndex: Int): QuizAnswer? = answers.firstOrNull { it.questionIndex == questionIndex }
 }
 
+/** Backend slice B3: the Penny API stores this whole, as JSON (LearnStateJson). */
+@Serializable
 data class LearnState(
     val coins: Int = 0,
     val streakDays: Int = 0,
@@ -37,6 +48,7 @@ data class LearnState(
     val quizRewarded: Set<String> = emptySet(),
     val savedSession: QuizSession? = null,
     val badges: Set<String> = emptySet(),
+    @Serializable(with = IsoDateSerializer::class)
     val lastActiveDay: LocalDate? = null,
     /** The most recent finished run, for the Results screen and answer review. */
     val lastOutcome: QuizOutcome? = null,
@@ -44,6 +56,7 @@ data class LearnState(
 )
 
 /** What finishing a quiz returns, for the Results screen (frame 12). */
+@Serializable
 data class QuizOutcome(
     val correct: Int,
     val total: Int,
@@ -202,4 +215,11 @@ object QuizText {
     /** Correctness: the wire answer is the option letter. */
     fun isCorrect(question: McqQuestion, optionIndex: Int): Boolean =
         question.answer == "${'A' + optionIndex}"
+}
+
+/** A [LocalDate] as its ISO text ("2026-12-05"). */
+object IsoDateSerializer : KSerializer<LocalDate> {
+    override val descriptor = PrimitiveSerialDescriptor("IsoDate", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: LocalDate) = encoder.encodeString(value.toString())
+    override fun deserialize(decoder: Decoder): LocalDate = LocalDate.parse(decoder.decodeString())
 }
