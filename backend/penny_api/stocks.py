@@ -51,6 +51,8 @@ RATE_WINDOW_SECONDS = 60
 LIVE_TTL_SECONDS = 60
 HISTORICAL_TTL_SECONDS = 15 * 60
 CACHE_ENTRIES = 512
+# Also bounded by size: a bar is ~1 KB as Python objects, so ~50 MB at most.
+CACHE_BARS = 50_000
 EARLIEST, LATEST = date(1970, 1, 2), date(2100, 1, 1)
 # The app's widest range is 3Y; a span far beyond it would build (and cache) a huge answer.
 MAX_SPAN_DAYS = 3660
@@ -181,6 +183,7 @@ def build_router(me_dependency, transport: Optional[Transport],
     router = APIRouter()
     recent: Dict[str, Deque[float]] = defaultdict(deque)
     cache: "OrderedDict[tuple, Tuple[float, dict]]" = OrderedDict()
+    held = [0]  # bars in the cache
     lock = threading.Lock()
 
     def within_rate(uid: str) -> bool:
@@ -213,10 +216,14 @@ def build_router(me_dependency, transport: Optional[Transport],
             log.warning("market data unreachable for %s: %s", key[1], type(e).__name__)
             raise HTTPException(502, "market-unavailable")
         with lock:
+            old = cache.pop(key, None)
+            if old:
+                held[0] -= len(old[1])
             cache[key] = (now, data)
-            cache.move_to_end(key)
-            while len(cache) > CACHE_ENTRIES:
-                cache.popitem(last=False)
+            held[0] += len(data)
+            while cache and (len(cache) > CACHE_ENTRIES or held[0] > CACHE_BARS):
+                _, (_, dropped) = cache.popitem(last=False)
+                held[0] -= len(dropped)
         return data
 
     @router.get("/stocks/live")

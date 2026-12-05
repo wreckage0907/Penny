@@ -277,3 +277,18 @@ def test_a_span_over_ten_years_is_refused_before_asking_yahoo(market, yahoo):
         assert c.get("/stocks/historical", params={"ticker": "AAPL", "start_date": str(start), "end_date": str(end)}).status_code == 200
     too_wide = widest - timedelta(days=1)
     assert c.get("/stocks/historical", params={"ticker": "AAPL", "start_date": str(too_wide), "end_date": str(end)}).status_code == 400
+
+
+def test_the_cache_is_bounded_by_bars_held_not_only_by_entries(market, yahoo, monkeypatch):
+    """OC review (PR #35, round 2, Low): 512 ten-year answers could hold a GB."""
+    monkeypatch.setattr(stocks, "CACHE_BARS", 5)
+    yahoo.reply = lambda t, p: chart([ts("2026-12-04 09:30"), ts("2026-12-04 09:31")], [1.0, 2.0])  # 2 bars
+    c = market("ana")
+    for ticker in ("A", "B", "C"):  # 6 bars > 5: A is dropped
+        c.get("/stocks/live", params={"ticker": ticker})
+    assert len(yahoo.calls) == 3
+    c.get("/stocks/live", params={"ticker": "C"})
+    c.get("/stocks/live", params={"ticker": "B"})
+    assert len(yahoo.calls) == 3  # still cached
+    c.get("/stocks/live", params={"ticker": "A"})
+    assert len(yahoo.calls) == 4  # evicted, fetched again

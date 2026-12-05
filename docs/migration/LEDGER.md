@@ -495,6 +495,8 @@ Replaces the legacy `routers/livestock.py` market routes:
   - A historical span over ten years is 400 `range-too-long`, refused
     before asking Yahoo (1970..2100 built and cached a huge answer). The
     app's widest range is 3Y.
+  - Round 2: the cache is also bounded by bars held (50,000, about 50 MB),
+    not only by entries (512 ten-year answers could hold a GB).
   - Accepted, not changed: on a DST fall-back day the repeated wall-clock
     hour's minute keys would collide. The legacy yfinance `strftime` keys
     did the same, the app parses exactly this key format, and no exchange
