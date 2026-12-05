@@ -271,3 +271,24 @@ def test_concurrent_first_learning_saves_all_succeed(new):
     results = _hammer(new, lambda c, i: c.put("/learn/me", json={"state": {"coins": i}}))
     assert [r.status_code for r in results] == [200] * N
     assert new.get("/learn/me").json()["state"]["coins"] in range(N)
+
+
+# --- B5 ---------------------------------------------------------------------------
+
+JPEG = b"\xff\xd8\xff\xe0" + b"j" * 64
+
+
+def test_a_picture_upload_that_finds_the_account_deleted_is_a_401(engine, pg_app):
+    with TestClient(pg_app) as c:
+        auth = _account(c, "gonepic")
+        r = _deleted_mid_request(engine, c, auth, lambda: c.put("/prof/gonepic", headers=auth, content=JPEG))
+        assert r.status_code == 401, r.text
+    with engine.connect() as db:
+        assert db.execute(text("SELECT count(*) FROM profile_pictures")).scalar() == 0
+
+
+def test_concurrent_first_picture_uploads_all_succeed_and_one_wins(new):
+    results = _together(N, lambda i: new.put("/prof/new", content=JPEG + bytes([i])))
+    assert [r.status_code for r in results] == [200] * N
+    url = new.get("/prof/new").json()["url"]
+    assert url in [r.json()["url"] for r in results]

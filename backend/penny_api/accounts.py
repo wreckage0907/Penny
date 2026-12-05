@@ -28,7 +28,7 @@ from sqlalchemy.orm.exc import ObjectDeletedError
 
 from .models import (
     EXPENSES_DOC, AllocationRow, ExpenseRow, IncomeRow, LearnStateRow, LedgerDoc, ProfileRow,
-    ResetCodeRow, TxMetaRow, UserRow,
+    ProfilePictureRow, ResetCodeRow, TxMetaRow, UserRow,
 )
 from .security import Tokens, hash_code, hash_password, verify_password
 
@@ -119,14 +119,16 @@ def _profile_json(p: ProfileRow, coins: bool = True) -> dict:
 
 
 def delete_user_data(db: Session, user: UserRow) -> None:
-    """Everything the legacy DELETE /onboarding removed for a username, plus
-    the B3 state (transaction details, allocations, learning progress)."""
+    """Everything the legacy DELETE /onboarding removed for a username
+    (the profile picture included, B5), plus the B3 state (transaction
+    details, allocations, learning progress)."""
     db.execute(delete(LearnStateRow).filter_by(uid=user.uid))
     username = user.username
     if username is None:
         return
     for table, column in ((ProfileRow, "username"), (ExpenseRow, "user_id"), (IncomeRow, "user_id"),
-                          (LedgerDoc, "user_id"), (TxMetaRow, "user_id"), (AllocationRow, "user_id")):
+                          (LedgerDoc, "user_id"), (TxMetaRow, "user_id"), (AllocationRow, "user_id"),
+                          (ProfilePictureRow, "user_id")):
         db.execute(delete(table).filter_by(**{column: username}))
 
 
