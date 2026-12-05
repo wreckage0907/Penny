@@ -50,6 +50,16 @@ class McqServiceContractTest {
     }
 
     @Test
+    fun `B6, the signed-in user's token is sent, and none when signed out`() = runBlocking<Unit> {
+        server.enqueue(ok("""{"chapter":{"q1":$question}}"""))
+        McqService(server.url("/").toString().trimEnd('/'), token = { "tok-1" }).fetchQuestions("setting_financial_goals")
+        assertEquals("Bearer tok-1", server.takeRequest().getHeader("Authorization"))
+        server.enqueue(ok("""{"chapter":{"q1":$question}}"""))
+        service.fetchQuestions("setting_financial_goals")
+        assertNull(server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test
     fun `num_question override reaches the wire even though backend ignores it`() = runBlocking<Unit> {
         // Backend always returns 10 (ledger quirk); the client still sends n.
         val ten = (1..10).joinToString(",") { """"q$it":$question""" }
