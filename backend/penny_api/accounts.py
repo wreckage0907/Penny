@@ -27,7 +27,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import ObjectDeletedError
 
 from .models import (
-    EXPENSES_DOC, ExpenseRow, IncomeRow, LedgerDoc, ProfileRow, ResetCodeRow, UserRow,
+    EXPENSES_DOC, AllocationRow, ExpenseRow, IncomeRow, LearnStateRow, LedgerDoc, ProfileRow,
+    ResetCodeRow, TxMetaRow, UserRow,
 )
 from .security import Tokens, hash_code, hash_password, verify_password
 
@@ -117,12 +118,16 @@ def _profile_json(p: ProfileRow, coins: bool = True) -> dict:
     return {"user": user}
 
 
-def delete_user_data(db: Session, username: str) -> None:
-    """Everything the legacy DELETE /onboarding removed for a username."""
-    db.execute(delete(ProfileRow).filter_by(username=username))
-    db.execute(delete(ExpenseRow).filter_by(user_id=username))
-    db.execute(delete(IncomeRow).filter_by(user_id=username))
-    db.execute(delete(LedgerDoc).filter_by(user_id=username))
+def delete_user_data(db: Session, user: UserRow) -> None:
+    """Everything the legacy DELETE /onboarding removed for a username, plus
+    the B3 state (transaction details, allocations, learning progress)."""
+    db.execute(delete(LearnStateRow).filter_by(uid=user.uid))
+    username = user.username
+    if username is None:
+        return
+    for table, column in ((ProfileRow, "username"), (ExpenseRow, "user_id"), (IncomeRow, "user_id"),
+                          (LedgerDoc, "user_id"), (TxMetaRow, "user_id"), (AllocationRow, "user_id")):
+        db.execute(delete(table).filter_by(**{column: username}))
 
 
 def build_accounts(
@@ -131,7 +136,8 @@ def build_accounts(
     clock: Callable[[], float],
     send_reset_code: Callable[[str, str], None] = log_reset_code,
 ):
-    """Returns (router, current_user dependency, require_owner dependency)."""
+    """Returns (router, current_user, require_owner, current_writer): the
+    dependencies other routers authenticate with."""
     router = APIRouter()
     db_dep = Depends(session_dependency)
     code_key = tokens.code_key()
@@ -176,6 +182,13 @@ def build_accounts(
             raise _fail(403, "forbidden")
         if request.method != "GET":
             lock_current(db, user, shared=True)
+        return user
+
+    def current_writer(user: UserRow = me_dep, db: Session = db_dep) -> UserRow:
+        """For writes to the caller's own (uid-keyed) rows: the account row
+        stays share-locked for the request, as require_owner does for
+        writes, so the write and an account deletion serialize."""
+        lock_current(db, user, shared=True)
         return user
 
     def lock_current(db: Session, user: UserRow, shared: bool = False) -> None:
@@ -269,8 +282,7 @@ def build_accounts(
     @router.delete("/auth/me")
     def delete_account(user: UserRow = recent_dep, db: Session = db_dep):
         lock_current(db, user)
-        if user.username is not None:
-            delete_user_data(db, user.username)
+        delete_user_data(db, user)
         db.execute(delete(ResetCodeRow).filter_by(uid=user.uid))
         db.delete(user)
         db.commit()
@@ -389,13 +401,13 @@ def build_accounts(
 
     @router.delete("/onboarding/{user_id}")
     def delete_profile(
-        user_id: str, _: UserRow = Depends(require_owner), __: UserRow = recent_dep, db: Session = db_dep,
+        user_id: str, user: UserRow = Depends(require_owner), __: UserRow = recent_dep, db: Session = db_dep,
     ):
         if db.get(ProfileRow, user_id) is None:
             raise _fail(404, "User not found")
         # Data only; the account itself goes with DELETE /auth/me (the app
         # calls both, in that order, ProfileFlows.deleteAccount).
-        delete_user_data(db, user_id)
+        delete_user_data(db, user)
         db.commit()
         return {"message": "User and associated data deleted successfully"}
 
@@ -435,4 +447,4 @@ def build_accounts(
         db.commit()
         return {"success": True, "message": "Custom claims deleted successfully"}
 
-    return router, current_user, require_owner
+    return router, current_user, require_owner, current_writer

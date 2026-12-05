@@ -8,6 +8,7 @@ one surface at a time. The plan and every decision are in
 |---|---|
 | B1 | `/expenses/{user_id}` (POST/GET/PUT/DELETE), `/income/{user_id}` (POST/GET), `PUT /income/{user_id}/{year}/{month}`, `/health` |
 | B2 | `/auth/signup`, `/auth/login`, `/auth/me` (GET/DELETE), `/auth/password`, `/auth/reauthenticate`, `/auth/reset/request`, `/auth/reset/complete`, `/usernames/{username}`, `/onboarding/{username}` (POST/GET/PUT/DELETE), `/set-custom-claims`, `/update-custom-claims/{uid}`, `/delete-custom-claims/{uid}` |
+| B3 | `/meta/{user_id}` (GET `?year&month`, PUT), `/allocations/{user_id}` (GET `?year&month`, POST), `/learn/me` (GET/PUT) |
 
 The B1 routes keep the legacy wire contract response for response, quirks
 included (see `ledger.py`).
@@ -17,8 +18,9 @@ and `/usernames` needs `Authorization: Bearer <token>`. Tokens are HS256
 JWTs (`sub` = uid, `ver` = the account's token version, 30-day expiry),
 signed with `PENNY_JWT_SECRET`. A password change, reset or account
 deletion bumps the version, which revokes every older token. `/expenses`,
-`/income` and `/onboarding/{user_id}` answer only the account that owns that
-username (403 otherwise). Login takes an email (case-insensitive) or a
+`/income`, `/onboarding/{user_id}`, `/meta` and `/allocations` answer only
+the account that owns that username (403 otherwise); `/learn/me` is the
+caller's own account. Login takes an email (case-insensitive) or a
 username. Passwords are hashed with scrypt. In dev, password-reset codes are
 logged on the server (`WARNING: DEV ONLY - password reset code for …`)
 instead of emailed.
@@ -40,7 +42,8 @@ start without it). `PENNY_DATABASE_URL` overrides the database (default: the
 compose Postgres). Tables are created on startup. There is no migrations
 tool yet: `create_all` adds missing tables but never alters existing ones,
 so after a schema change, drop the dev tables first (B1 → B2 added
-`users`, `profiles` and `reset_codes`).
+`users`, `profiles` and `reset_codes`; B3 added `tx_meta`, `allocations` and
+`learn_states`, and changed nothing else, so `create_all` adds them).
 
 ## Point the Android app at it
 
@@ -52,10 +55,12 @@ penny.apiUrl=http://10.0.2.2:8000
 
 Then build with `scripts/run.sh` (or pass `-Ppenny.apiUrl=…` to Gradle).
 Create an account on the sign-up screen (the database starts empty), or
-sign in with an email or username. Accounts, profiles, expenses and income
-persist in Postgres, and the session survives app restarts. Google and
-Phone OTP say they are not available yet. Everything else is still the
-demo fakes. Remove the line to go back to the all-fake app (what CI and the
+sign in with an email or username. Accounts, profiles, expenses, income,
+transaction details (Quick Log day and payment), recorded SIP / goal
+allocations and learning progress persist in Postgres, and the session
+survives app restarts. Google and Phone OTP say they are not available yet.
+Profile pictures, the market and Penny AI's replies are still the demo
+fakes. Remove the line to go back to the all-fake app (what CI and the
 e2e suite use).
 
 ## Tests
