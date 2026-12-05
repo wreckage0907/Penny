@@ -10,6 +10,7 @@ one surface at a time. The plan and every decision are in
 | B2 | `/auth/signup`, `/auth/login`, `/auth/me` (GET/DELETE), `/auth/password`, `/auth/reauthenticate`, `/auth/reset/request`, `/auth/reset/complete`, `/usernames/{username}`, `/onboarding/{username}` (POST/GET/PUT/DELETE), `/set-custom-claims`, `/update-custom-claims/{uid}`, `/delete-custom-claims/{uid}` |
 | B3 | `/meta/{user_id}` (GET `?year&month`, PUT), `/allocations/{user_id}` (GET `?year&month`, POST), `/learn/me` (GET/PUT) |
 | B4 | `POST /chat` (Penny AI on Gemini) |
+| B5 | `/prof/{user_id}` (GET/PUT/DELETE), `GET /prof/{user_id}/image?v&exp&sig` (signed link, no token) |
 
 The B1 routes keep the legacy wire contract response for response, quirks
 included (see `ledger.py`).
@@ -19,7 +20,7 @@ and `/usernames` needs `Authorization: Bearer <token>`. Tokens are HS256
 JWTs (`sub` = uid, `ver` = the account's token version, 30-day expiry),
 signed with `PENNY_JWT_SECRET`. A password change, reset or account
 deletion bumps the version, which revokes every older token. `/expenses`,
-`/income`, `/onboarding/{user_id}`, `/meta` and `/allocations` answer only
+`/income`, `/onboarding/{user_id}`, `/meta`, `/allocations` and `/prof` answer only
 the account that owns that username (403 otherwise); `/learn/me` and
 `/chat` act for the caller's own account. Login takes an email (case-insensitive) or a
 username. Passwords are hashed with scrypt. In dev, password-reset codes are
@@ -44,7 +45,15 @@ compose Postgres). Tables are created on startup. There is no migrations
 tool yet: `create_all` adds missing tables but never alters existing ones,
 so after a schema change, drop the dev tables first (B1 → B2 added
 `users`, `profiles` and `reset_codes`; B3 added `tx_meta`, `allocations` and
-`learn_states`, and changed nothing else, so `create_all` adds them).
+`learn_states`, and changed nothing else, so `create_all` adds them; B5
+added `profile_pictures` the same way).
+
+**Profile pictures (B5).** `PUT /prof/{user_id}` takes the image bytes as the
+body (JPEG, PNG, GIF or WebP, read from the bytes; at most 1 MiB; the app
+sends a 640 px JPEG). `GET` returns a link to `/prof/{user_id}/image` signed
+with a key derived from `PENNY_JWT_SECRET`, valid until the end of the next
+hour and retired when the picture changes. The link's host is the one the
+request used (`http://10.0.2.2:8000/…` from the emulator).
 
 **Penny AI (B4).** `GEMINI_API_KEY` enables `POST /chat`; without it the
 route answers 503 `chat-unavailable` and everything else works. The key

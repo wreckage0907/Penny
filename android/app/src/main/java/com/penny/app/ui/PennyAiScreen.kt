@@ -51,6 +51,10 @@ import com.penny.app.core.BudgetCategories
 import com.penny.app.core.ChatEvent
 import com.penny.app.core.ChatLogic
 import com.penny.app.core.DashboardFlows
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import com.penny.app.core.ExpenseAggregation
 import com.penny.app.core.ExpenseDashboardText
 import com.penny.app.core.Inr
@@ -70,6 +74,9 @@ import java.time.LocalTime
  * Confirm, pending skeletons, and a non-destructive error with retry
  * (the message is preserved in-thread). Replaces the v1 Gemini drawer page.
  */
+/** How long a question sent early waits for the month's snapshot (B5 review). */
+internal const val CONTEXT_WAIT_MS = 15_000L
+
 @Composable
 fun PennyAiScreen(services: PennyServices, navigate: (String) -> Unit) {
     val scope = rememberCoroutineScope()
@@ -140,7 +147,6 @@ fun PennyAiScreen(services: PennyServices, navigate: (String) -> Unit) {
     fun send(text: String) {
         val question = text.trim()
         if (question.isEmpty() || pending) return
-        val ctx = context ?: return
         input = ""
         failed = false
         val earlier = ChatLogic.historyFor(history[current] ?: emptyList())
@@ -148,6 +154,13 @@ fun PennyAiScreen(services: PennyServices, navigate: (String) -> Unit) {
         pending = true
         scope.launch {
             try {
+                // A question sent before the month's snapshot has loaded (a
+                // few API calls when connected) waits for it; it used to be
+                // dropped silently.
+                // Bounded: a load that never finishes falls to the Retry notice.
+                val ctx = context
+                    ?: withTimeoutOrNull(CONTEXT_WAIT_MS) { snapshotFlow { context }.filterNotNull().first() }
+                    ?: throw IllegalStateException("the month's snapshot did not load")
                 services.chat.reply(question, ctx, earlier).collect { event ->
                     val base = history[current] ?: emptyList()
                     history[current] = when (event) {

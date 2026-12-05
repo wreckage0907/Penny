@@ -83,8 +83,9 @@ clone); that is a separate decision if it's ever wanted.
 | B1 | `/expenses` + `/income` | merged (PR #28, 479c74d) | Wire contract kept response for response; Android connects when `penny.apiUrl` is set |
 | B2 | Auth + users (sign-up/login, user profile doc, delete-user cascade) | merged (PR #29, e284de7) | JWT bearer tokens, server-side login; Android `HttpAuthService` + `HttpUserDirectory` |
 | B3 | TransactionMeta, AllocationStore, LearnStore | merged (PR #31, b9cb6cc) | `/meta`, `/allocations`, `/learn/me`; Android `HttpTransactionMeta`, `HttpAllocationStore`, `HttpLearnStore` |
-| B4 | Penny AI chat (Gemini, server-side key) | in review | `POST /chat`; Android `HttpChatModel` |
-| B5+ | Profile images, MCQ, stocks | not started | Seams listed under "New seams a real backend must fill" above |
+| B4 | Penny AI chat (Gemini, server-side key) | merged (PR #32, 0c1a210) | `POST /chat`; Android `HttpChatModel` |
+| B5 | Profile pictures | in review | `/prof/{username}` + signed image links; Android `HttpProfileImages`, system photo picker, `AvatarImages` |
+| B6+ | Course content, MCQ, stocks | not started | Legacy `/get-file` + `/subfolder`, `/generate_questions`, `/live` + `/historical` |
 
 **B1 decisions:**
 - **Contract preserved.** Paths, bodies, status codes, `"404: …"` details sent
@@ -245,7 +246,7 @@ dev reset codes logged on the server, Google/Phone "not available yet"):
   sign-up, and login now sends them to onboarding).
 - **Not yet ported** (still fakes in connected mode): profile pictures,
   market. (B3 below ports TransactionMeta, allocations and learning
-  progress; B4 ports chat.) Firestore users are not migrated.
+  progress; B4 ports chat; B5 profile pictures.) Firestore users are not migrated.
 
 **B3 decisions** (maintainer delegated, 2026-12-05: "take the best
 decision"). New behaviour throughout; the Flutter app and legacy API had
@@ -347,6 +348,63 @@ never in the app, unlike the Flutter page that bundled it:
     "Emergency Fund goal", at most the snapshot's whole unallocated rupees).
   - A JSON answer with a blank reply is a 502, not raw JSON shown as text.
 
+**B5 decisions** (maintainer delegated, 2026-12-05: "start with next set of
+backend migration"). Replaces the legacy `/prof` routes on Firebase Storage:
+- **Kept:** `GET /prof/{username}` → `{"url": …}` (null without a picture),
+  a link that expires (Storage signed URLs lasted 1 hour); `DELETE` answers
+  200 with "Profile picture deleted successfully" or "No profile picture
+  found", which the app counts as done.
+- **Changed:**
+  - Every route is the caller's own username (the legacy routes took
+    anyone's).
+  - `PUT` takes the image itself as the body instead of a multipart form
+    (no new server dependency; the native app is the only client). The
+    type comes from the magic bytes (JPEG, PNG, GIF, WebP), never the
+    header; anything else is 415, and over 1 MiB is 413, checked while
+    streaming. Concurrent uploads upsert, so the last one wins and there
+    is never a 500.
+  - The legacy onboarding upload (`POST /prof`) is not ported: the native
+    app never calls it.
+- **Links:** `GET /prof/{username}/image?v&exp&sig` needs no token (Coil
+  sends none) but an HMAC signature, keyed from `PENNY_JWT_SECRET`, over
+  the username, the picture's random version and the expiry. Links last
+  until the end of the next hour, so the same link holds all hour and
+  Coil's cache works. Replacing or removing a picture retires its links
+  (the version changes), and so does deleting the account: whoever claims
+  the username next never shows through an old link.
+- **Storage:** Postgres (`profile_pictures`, an owner FK with cascade), and
+  `DELETE /onboarding` removes it too. An avatar is tens of KB.
+- **Android:**
+  - `HttpProfileImages` implements the seam: an unknown username makes no
+    request; a link the screens can't use throws, so they show initials.
+  - Edit Profile's "Change Photo" now opens the **system photo picker**
+    (no permission needed). Before this it did nothing outside tests:
+    nothing was ever wired.
+  - `AvatarImages` turns the pick into an upright JPEG of at most 640 px
+    (EXIF rotation applied) before upload; live, a 300 KB photo became
+    34 KB.
+- **Bug fix: Save on Edit Profile** (`ProfileExtras.save`, JVM-tested).
+  An exception from the profile update or the photo upload used to escape
+  the click handler and crash the app, and a refused update still showed
+  "Saved". Now it stays on the form with "Could not save your changes…"
+  or "Your details were saved, but the photo was not…", and Save can be
+  retried. The result is handled on Main (the connected e2e caught the
+  same off-main navigation as B2/B3).
+- **Review fix (PR #33, OpenCode round 1, Low):** a `Content-Length` of
+  non-ASCII digits ("²") or thousands of digits made `int()` raise (500);
+  only ASCII digit strings are parsed now, and an absurdly long one is 413.
+- **Bug fix (found by a CI flake on PR #33):** Penny AI dropped a question
+  sent before the month's snapshot had loaded (`context ?: return`). When
+  connected, loading takes several API calls, so a quick tap on a chip did
+  nothing, and `ConnectedChatE2eTest` timed out on a cold CI emulator. The
+  question now shows as pending and waits for the snapshot. Pinned by
+  `AiE2eTest.aQuestionSentWhileTheMonthIsStillLoadingIsAnsweredOnceItLoads`,
+  which holds the expense load until after the send and fails without the
+  fix.
+  The wait is bounded (15 s, `CONTEXT_WAIT_MS`): a month that never loads
+  ends in the Retry notice instead of an endless "thinking" (OpenCode
+  review; pinned by `aQuestionWaitingForAMonthThatNeverLoadsOffersRetry`).
+
 ## Feature parity
 
 | Feature | Flutter source (`mobile/lib/`) | Native status | Chunk / PR | Notes |
@@ -362,7 +420,7 @@ never in the app, unlike the Flutter page that bundled it:
 | Home (greeting, news carousel, grid) | `Pages/home/home.dart` | verified on FAKES (e2e + visual) | 008 | `HomeLogic` + `HomeScreen`; news = bundled `finance.json` (20 articles, 20 pages); avatar via `ProfileImages` seam (fake: no pictures) |
 | Chatbot (Gemini) | `Pages/chatbot/chatbot_page.dart` | verified on FAKES (e2e + visual); connected to Gemini via the Penny API (B4) | 015, B4 | `ChatLogic` + `PennyAiScreen` on a `ChatModel` seam; `HttpChatModel` → `POST /chat` with the key server-side (Flutter bundled it in the app) |
 | Stock emulator | `Pages/stocks/stock_profile.dart` | verified on FAKES (e2e + visual) | 014 | `StockLogic` + `StockScreen`; local-only trading kept; market = `StockMarket` seam with a deterministic synthetic fake (real: yfinance via /stocks/live, /historical) |
-| Profile settings / edit profile | `Pages/home/profile_settings.dart`, `edit_profile.dart` | verified on FAKES (e2e + visual) | 012 | `ProfileFlows` + screens; picture via system photo picker → `ProfileImages` PUT/DELETE; Firebase error texts mimicked (unverified) |
+| Profile settings / edit profile | `Pages/home/profile_settings.dart`, `edit_profile.dart` | verified on FAKES (e2e + visual); pictures on the Penny API (B5) | 012, B5 | `ProfileFlows` + screens; picture via system photo picker → `ProfileImages` PUT/DELETE; Firebase error texts mimicked (unverified) |
 
 ## Service mimicry (maintainer decision 2026-11-17)
 

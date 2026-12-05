@@ -24,7 +24,7 @@ equality, exactly like the Python float it replaces.
 """
 from typing import Optional
 
-from sqlalchemy import JSON, BigInteger, Boolean, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, Float, ForeignKey, Integer, LargeBinary, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -52,7 +52,7 @@ def _owner_fk(table: str) -> ForeignKey:
 OWNER_FKS = frozenset(
     f"{t}_owner_fkey" for t in (
         "ledger_docs", "expenses", "incomes", "profiles", "reset_codes",
-        "tx_meta", "allocations", "learn_states",
+        "tx_meta", "allocations", "learn_states", "profile_pictures",
     )
 )
 
@@ -194,3 +194,18 @@ class LearnStateRow(Base):
                            name="learn_states_owner_fkey"), primary_key=True,
     )
     state: Mapped[dict] = mapped_column(JSON().with_variant(JSONB(), "postgresql"))
+
+
+class ProfilePictureRow(Base):
+    """B5: the account's profile picture (one per username), replacing the
+    Firebase Storage blob under profile/{username}/. Stored in Postgres: a
+    downscaled avatar is tens of KB, and it goes with the account.
+
+    [version] is random per upload, so a signed link to a replaced (or a
+    previous owner's) picture never shows the new one."""
+    __tablename__ = "profile_pictures"
+
+    user_id: Mapped[str] = mapped_column(String, _owner_fk("profile_pictures"), primary_key=True)
+    content_type: Mapped[str] = mapped_column(String)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    version: Mapped[str] = mapped_column(String)

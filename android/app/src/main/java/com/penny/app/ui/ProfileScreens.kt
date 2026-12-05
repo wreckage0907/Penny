@@ -428,6 +428,11 @@ fun EditProfileScreen(services: PennyServices, onBack: () -> Unit, saved: () -> 
     var emailError by remember { mutableStateOf<String?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
+    // B5: the system photo picker (no permission needed) unless one is injected.
+    val systemPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> if (uri != null) photoStage = ProfileExtras.PhotoStage.Replaced(uri.toString()) }
 
     LaunchedEffect(Unit) {
         val claims = services.auth.customClaims()
@@ -474,10 +479,19 @@ fun EditProfileScreen(services: PennyServices, onBack: () -> Unit, saved: () -> 
                 PennyButton(
                     "Change Photo",
                     {
-                        scope.launch {
-                            val picked = services.pickImage?.invoke()
-                            if (picked != null) {
-                                photoStage = ProfileExtras.PhotoStage.Replaced(picked)
+                        val inject = services.pickImage
+                        if (inject == null) {
+                            systemPicker.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                ),
+                            )
+                        } else {
+                            scope.launch {
+                                val picked = inject()
+                                if (picked != null) {
+                                    photoStage = ProfileExtras.PhotoStage.Replaced(picked)
+                                }
                             }
                         }
                     },
@@ -529,6 +543,9 @@ fun EditProfileScreen(services: PennyServices, onBack: () -> Unit, saved: () -> 
         if (saving) {
             Notice("Saving…", Modifier.padding(top = 12.dp), tag = "edit-saving")
         }
+        saveError?.let {
+            Notice(it, Modifier.padding(top = 12.dp), NoticeKind.NEG, tag = "edit-save-error")
+        }
         PennyButton(
             if (dirty) "Save Changes" else "Saved",
             {
@@ -539,21 +556,20 @@ fun EditProfileScreen(services: PennyServices, onBack: () -> Unit, saved: () -> 
                     ProfileExtras.SaveIssue.EmailInvalid -> emailError = "That email doesn't look valid."
                     null -> if (dirty && !saving) {
                         saving = true
+                        saveError = null
                         scope.launch {
-                            val user = username ?: ""
-                            val first = fullName.trim().substringBefore(' ')
-                            val last = fullName.trim().substringAfter(' ', "")
-                            services.users.updateUser(user, first, last, email.trim(), phone.trim())
-                            val uid = (services.auth.state.value as? com.penny.app.core.AuthState.SignedIn)?.user?.uid
-                            if (uid != null) services.users.updateCustomClaims(uid, user, fullName.trim())
-                            services.prefs.saveFullName(fullName.trim())
-                            when (val stage = photoStage) {
-                                is ProfileExtras.PhotoStage.Replaced -> services.profileImages.upload(user, stage.url)
-                                ProfileExtras.PhotoStage.Removed -> services.profileImages.delete(user)
-                                ProfileExtras.PhotoStage.Unchanged -> {}
+                            val outcome = ProfileExtras.save(
+                                services.auth, services.users, services.prefs, services.profileImages,
+                                username ?: "", draftForCheck,
+                            )
+                            // The HTTP reply may resume this off Main; navigation must not be.
+                            withContext(Dispatchers.Main) {
+                                saving = false
+                                when (outcome) {
+                                    ProfileExtras.SaveOutcome.Saved -> saved()
+                                    is ProfileExtras.SaveOutcome.Failed -> saveError = outcome.message
+                                }
                             }
-                            saving = false
-                            saved()
                         }
                     }
                 }
