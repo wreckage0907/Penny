@@ -21,6 +21,7 @@ import com.penny.app.core.Speech
 import com.penny.app.core.Expense
 import com.penny.app.core.ExpenseApi
 import com.penny.app.core.ExpenseService
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import com.penny.app.core.FakeAuthService
 import com.penny.app.core.FakeExpenseBackend
@@ -93,8 +94,12 @@ class PennyServices(
          * sign in as demo@penny.app / penny123 to reach username "demo". No
          * demo month is seeded; the backend's data is what you see.
          */
-        fun connected(apiUrl: String, today: LocalDate = LocalDate.now()): PennyServices =
-            demoWorld(signedIn = false, today = today, pickImage = null, apiUrl = apiUrl.trimEnd('/'))
+        fun connected(apiUrl: String, today: LocalDate = LocalDate.now()): PennyServices {
+            val base = apiUrl.trim().trimEnd('/')
+            // Fail at startup on a bad URL instead of an empty app later.
+            requireNotNull(base.toHttpUrlOrNull()) { "Penny API url must be an http(s) URL, got '$apiUrl'" }
+            return demoWorld(signedIn = false, today = today, pickImage = null, apiUrl = base)
+        }
 
         private fun demoWorld(
             signedIn: Boolean,

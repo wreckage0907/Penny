@@ -102,9 +102,8 @@ class ExpenseService(
             .url(ExpenseUrls.deleteExpense(baseUrl, userId, year, month, category, name))
             .delete()
             .build()
-        val response = execute(request)
-        val body = response.body?.string() ?: ""
-        if (response.code != 200) {
+        val (code, body) = execute(request)
+        if (code != 200) {
             throw ExpenseApiException("Failed to delete expense: $body")
         }
     }
@@ -114,18 +113,16 @@ class ExpenseService(
             .url(url)
             .method(method, body.toRequestBody(JSON_MEDIA))
             .build()
-        val response = execute(request)
-        val responseBody = response.body?.string() ?: ""
-        if (response.code != 200) {
+        val (code, responseBody) = execute(request)
+        if (code != 200) {
             throw ExpenseApiException("Failed to $action: $responseBody")
         }
     }
 
     private suspend fun read(url: String, action: String): JsonObject {
         val request = Request.Builder().url(url).get().build()
-        val response = execute(request)
-        val body = response.body?.string() ?: ""
-        if (response.code != 200) {
+        val (code, body) = execute(request)
+        if (code != 200) {
             throw ExpenseApiException("Failed to $action: $body")
         }
         // Dart jsonDecode + implicit downcast to Map<String, dynamic>: a
@@ -144,7 +141,12 @@ class ExpenseService(
             ?: throw IllegalArgumentException("Response is not a JSON object: $body")
     }
 
-    private suspend fun execute(request: Request): Response =
+    /**
+     * Status + UTF-8 body, both read on OkHttp's callback thread. Callers
+     * are screens on the main dispatcher; reading a body that is still
+     * arriving there throws NetworkOnMainThreadException (backend slice 1).
+     */
+    private suspend fun execute(request: Request): Pair<Int, String> =
         suspendCancellableCoroutine { cont ->
             val call = client.newCall(request)
             cont.invokeOnCancellation { call.cancel() }
@@ -154,10 +156,13 @@ class ExpenseService(
                 }
 
                 override fun onResponse(call: Call, response: Response) {
-                    // Leak window: cancellation between resume and body
-                    // consumption leaves the response unclosed until GC;
-                    // call.cancel() via invokeOnCancellation masks most cases.
-                    cont.resume(response)
+                    val result = try {
+                        response.use { it.code to (it.body?.string() ?: "") }
+                    } catch (e: IOException) {
+                        cont.resumeWithException(e)
+                        return
+                    }
+                    cont.resume(result)
                 }
             })
         }

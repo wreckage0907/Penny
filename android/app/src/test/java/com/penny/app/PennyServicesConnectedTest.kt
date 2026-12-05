@@ -10,6 +10,7 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -67,5 +68,14 @@ class PennyServicesConnectedTest {
         assertSame(services.expenses("demo"), services.expenses("demo"))
         assertTrue(services.expenses("demo") !== services.expenses("alice"))
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `a malformed url fails fast instead of yielding an empty app`() {
+        for (bad in listOf("10.0.2.2:8000", "/", "ftp://host", "http://")) {
+            assertThrows(bad, IllegalArgumentException::class.java) { PennyServices.connected(bad, today) }
+        }
+        // Surrounding whitespace is tolerated.
+        assertTrue(PennyServices.forApiUrl("  ${server.url("/")}  ", today).expenses("demo") is ExpenseService)
     }
 }
