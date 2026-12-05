@@ -18,24 +18,35 @@ these behaviours (docs/migration/LEDGER.md, "Backend quirks to respect"):
   category/month/year keys disappear.
 - PUT /expenses updates the first expense matching name AND amount (float
   equality). Moving it to another category appends it there.
+- Keys keep their dict insertion order (see models.py).
 
-Deliberate divergence: an unexpected failure (for example, the database being
-down) is a plain 500. The legacy blanket `except` turned every exception,
-including internal ones, into a 400 that echoed str(e).
+Deliberate divergences (LEDGER): an unexpected failure (for example, the
+database being down) is a plain 500, where the legacy blanket `except` turned
+every exception into a 400 echoing str(e). Non-finite amounts (NaN,
+Infinity) are refused with 422; the legacy API stored them and then failed
+every later GET for that user.
+
+Writes are race-free: the first-write document marker and income adds are
+single atomic upserts, never check-then-insert.
 """
-from typing import Dict, List, Optional
+from typing import Annotated, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
-from sqlalchemy import delete, select
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
 from .models import EXPENSES_DOC, FINANCES_DOC, ExpenseRow, IncomeRow, LedgerDoc
 
 
+Amount = Annotated[float, Field(allow_inf_nan=False)]
+
+
 class Expense(BaseModel):
     name: str
-    amount: float
+    amount: Amount
     category: str
     year: int
     month: str
@@ -43,15 +54,15 @@ class Expense(BaseModel):
 
 class UpdateExpense(BaseModel):
     old_name: str
-    old_amount: float
+    old_amount: Amount
     old_category: str
     new_name: str
-    new_amount: float
+    new_amount: Amount
     new_category: str
 
 
 class Income(BaseModel):
-    amount: float
+    amount: Amount
     year: int
     month: str
 
@@ -64,14 +75,44 @@ def _doc_exists(db: Session, user_id: str, doc: str) -> bool:
     return db.get(LedgerDoc, (user_id, doc)) is not None
 
 
+def _insert(db: Session):
+    """The dialect's INSERT, which supports ON CONFLICT (Postgres, SQLite)."""
+    return {"postgresql": postgresql.insert, "sqlite": sqlite.insert}[db.get_bind().dialect.name]
+
+
 def _touch_doc(db: Session, user_id: str, doc: str) -> None:
-    if not _doc_exists(db, user_id, doc):
-        db.add(LedgerDoc(user_id=user_id, doc=doc))
+    db.execute(_insert(db)(LedgerDoc).values(user_id=user_id, doc=doc).on_conflict_do_nothing())
+
+
+KEY_ORDER = (ExpenseRow.year_seq, ExpenseRow.month_seq, ExpenseRow.category_seq, ExpenseRow.id)
 
 
 def _expense_rows(db: Session, user_id: str, **filters) -> List[ExpenseRow]:
-    query = select(ExpenseRow).filter_by(user_id=user_id, **filters).order_by(ExpenseRow.id)
+    query = select(ExpenseRow).filter_by(user_id=user_id, **filters).order_by(*KEY_ORDER)
     return list(db.scalars(query))
+
+
+def _append_expense(db: Session, user_id: str, year: int, month: str, category: str,
+                    name: str, amount: float, keep: Optional[ExpenseRow] = None) -> None:
+    """Append to the category's list; new keys go after the existing ones.
+
+    `keep`: a row just removed from this same month, whose year and month
+    keys must keep their places even if it was the month's last row.
+    """
+    row = ExpenseRow(user_id=user_id, year=year, month=month, category=category,
+                     name=name, amount=amount, year_seq=0, month_seq=0, category_seq=0)
+    db.add(row)
+    db.flush()  # assigns row.id, the sequence number of any key this row creates
+
+    def key_seq(column, **key) -> int:
+        existing = db.scalar(
+            select(func.min(column)).filter_by(user_id=user_id, **key).where(ExpenseRow.id != row.id)
+        )
+        return row.id if existing is None else existing
+
+    row.year_seq = keep.year_seq if keep else key_seq(ExpenseRow.year_seq, year=year)
+    row.month_seq = keep.month_seq if keep else key_seq(ExpenseRow.month_seq, year=year, month=month)
+    row.category_seq = key_seq(ExpenseRow.category_seq, year=year, month=month, category=category)
 
 
 def _expenses_tree(rows: List[ExpenseRow]) -> Dict[str, dict]:
@@ -99,7 +140,7 @@ def build_router(session_dependency) -> APIRouter:
     @router.post("/expenses/{user_id}")
     def add_expense(user_id: str, expense: Expense, db: Session = db_dep):
         _touch_doc(db, user_id, EXPENSES_DOC)
-        db.add(ExpenseRow(user_id=user_id, **expense.model_dump()))
+        _append_expense(db, user_id, **expense.model_dump())
         db.commit()
         return {"message": "Expense added successfully."}
 
@@ -118,10 +159,9 @@ def build_router(session_dependency) -> APIRouter:
         else:
             # Legacy: removed from the old list, appended to the new one.
             db.delete(match)
-            db.add(ExpenseRow(
-                user_id=user_id, year=year, month=month, category=expense.new_category,
-                name=expense.new_name, amount=expense.new_amount,
-            ))
+            db.flush()
+            _append_expense(db, user_id, year, month, expense.new_category,
+                            expense.new_name, expense.new_amount, keep=match)
         db.commit()
         return {"message": "Expense updated successfully."}
 
@@ -148,14 +188,13 @@ def build_router(session_dependency) -> APIRouter:
         return {"message": "Expense deleted successfully."}
 
     def _add_income(db: Session, user_id: str, year: int, month: str, amount: float) -> None:
-        row = db.scalars(
-            select(IncomeRow).filter_by(user_id=user_id, year=year, month=month).with_for_update()
-        ).first()
-        if row is None:
-            # Legacy: month_data.get("income", 0) + amount — always a float.
-            db.add(IncomeRow(user_id=user_id, year=year, month=month, amount=0 + amount))
-        else:
-            row.amount = row.amount + amount
+        # One atomic statement: concurrent first adds for a month both count.
+        # Legacy: month_data.get("income", 0) + amount, always a float.
+        insert = _insert(db)(IncomeRow).values(user_id=user_id, year=year, month=month, amount=amount)
+        db.execute(insert.on_conflict_do_update(
+            index_elements=["user_id", "year", "month"],
+            set_={"amount": IncomeRow.amount + insert.excluded.amount},
+        ))
         db.commit()
 
     @router.post("/income/{user_id}")
@@ -165,7 +204,8 @@ def build_router(session_dependency) -> APIRouter:
         return {"message": "Income added successfully."}
 
     @router.put("/income/{user_id}/{year}/{month}")
-    def update_income(user_id: str, year: int, month: str, amount: float, db: Session = db_dep):
+    def update_income(user_id: str, year: int, month: str,
+                      amount: float = Query(allow_inf_nan=False), db: Session = db_dep):
         if not _doc_exists(db, user_id, FINANCES_DOC):
             raise _not_found("Finance document not found.")
         _add_income(db, user_id, year, month, amount)

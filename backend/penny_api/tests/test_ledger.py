@@ -252,3 +252,67 @@ def test_delete_decodes_the_android_clients_form_encoded_query(client):
     )
     assert r.status_code == 200, r.text
     assert client.get(f"/expenses/{U}").json() == {}
+
+
+# --- key order (review of PR #28) ----------------------------------------------
+
+def test_a_category_keeps_its_place_after_its_earliest_expense_is_deleted(client):
+    add(client, "Chai", 20, category="Food")
+    add(client, "Metro", 40, category="Transport")
+    add(client, "Dosa", 80, category="Food")
+    assert delete(client, "Food", "Chai").status_code == 200
+    r = client.get(f"/expenses/{U}", params={"year": 2024, "month": "February"})
+    assert r.text == (
+        '{"2024":{"February":{"categories":{'
+        '"Food":[{"name":"Dosa","amount":80.0}],'
+        '"Transport":[{"name":"Metro","amount":40.0}]}}}}'
+    )
+
+
+def test_a_month_and_year_keep_their_place_after_their_earliest_expense_is_deleted(client):
+    add(client, "Chai", 20, year=2024, month="February")
+    add(client, "Bus", 30, year=2023, month="May")
+    add(client, "Tea", 10, year=2024, month="March")
+    add(client, "Dosa", 80, year=2024, month="February")
+    assert delete(client, "Food", "Chai").status_code == 200
+    assert list(client.get(f"/expenses/{U}").json()) == ["2024", "2023"]
+    assert list(client.get(f"/expenses/{U}").json()["2024"]) == ["February", "March"]
+
+
+def test_a_key_that_empties_and_returns_goes_to_the_end(client):
+    add(client, "Chai", 20, category="Food")
+    add(client, "Metro", 40, category="Transport")
+    assert delete(client, "Food", "Chai").status_code == 200
+    add(client, "Dosa", 80, category="Food")
+    categories = client.get(f"/expenses/{U}").json()["2024"]["February"]["categories"]
+    assert list(categories) == ["Transport", "Food"]
+
+
+def test_moving_a_months_only_expense_keeps_the_months_place(client):
+    add(client, "Chai", 20, month="February")
+    add(client, "Bus", 30, month="March")
+    assert update(client, ("Chai", 20, "Food"), ("Chai", 20, "Travel")).status_code == 200
+    assert list(client.get(f"/expenses/{U}").json()["2024"]) == ["February", "March"]
+
+
+# --- input bounds (review of PR #28) ---------------------------------------------
+
+def test_non_finite_amounts_are_refused_and_nothing_is_stored(client):
+    for body in ('{"name":"x","amount":NaN,"category":"Food","year":2024,"month":"May"}',
+                 '{"name":"x","amount":Infinity,"category":"Food","year":2024,"month":"May"}'):
+        r = client.post(f"/expenses/{U}", content=body, headers={"content-type": "application/json"})
+        assert r.status_code == 422, r.text
+    r = client.post(f"/income/{U}", content='{"amount":-Infinity,"year":2024,"month":"May"}',
+                    headers={"content-type": "application/json"})
+    assert r.status_code == 422
+    income(client, 10)
+    assert client.put(f"/income/{U}/2024/February", params={"amount": "nan"}).status_code == 422
+    assert client.get(f"/expenses/{U}").json() == {}
+    assert client.get(f"/income/{U}").json() == {"2024": {"February": 10.0}}
+
+
+def test_years_beyond_32_bits_round_trip(client):
+    add(client, "Chai", 20, year=2**31)
+    income(client, 5, year=2**31)
+    assert client.get(f"/expenses/{U}", params={"year": 2**31}).json() != {str(2**31): {}}
+    assert client.get(f"/income/{U}").json() == {str(2**31): {"February": 5.0}}

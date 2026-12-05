@@ -7,10 +7,14 @@ Run locally (from `backend/`):
 Slice 1 serves `/expenses` and `/income` only. The legacy Firebase app keeps
 serving everything else until later slices port it.
 """
+import math
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy.engine import Engine
 
 from .db import Database, make_engine
@@ -30,6 +34,18 @@ def create_app(engine: Optional[Engine] = None) -> FastAPI:
 
     app = FastAPI(title="Penny API", lifespan=lifespan)
     app.include_router(build_router(database.session))
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_: Request, exc: RequestValidationError):
+        # FastAPI's default 422, except that a refused NaN/Infinity input is
+        # echoed as a string: JSON cannot carry it, and the default handler
+        # would turn the refusal into a 500.
+        errors = [
+            {**e, "input": repr(e["input"])}
+            if isinstance(e.get("input"), float) and not math.isfinite(e["input"]) else e
+            for e in exc.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
     @app.get("/health")
     def health():
