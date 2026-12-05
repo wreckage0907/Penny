@@ -303,6 +303,8 @@ object AuthFlows {
         directory: UserDirectory,
         auth: AuthService,
     ): OnboardingResult = try {
+        // B2: the Penny API refuses these anyway; say why before asking it.
+        if (!directory.isValidUsername(user.username)) throw OnboardingException("Exception: $USERNAME_RULE")
         directory.createUser(user.username, user)
         val current = (auth.state.value as? AuthState.SignedIn)?.user
             ?: throw OnboardingException("Exception: No user is currently signed in")
@@ -315,6 +317,9 @@ object AuthFlows {
         // implementation's transport error must still become the SnackBar.
         OnboardingResult.Error("An error occurred: $e")
     }
+
+    /** B2: the Penny API's username rule (accounts.py `USERNAME`). */
+    const val USERNAME_RULE = "Use up to 40 letters, numbers, '.', '_' or '-'."
 
     /** v2.1 sign-up-with-profile outcomes (artboard frame 03). */
     sealed interface SignUpResult {

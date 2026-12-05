@@ -109,6 +109,23 @@ class AuthFlowsSignInTest {
     }
 
     @Test
+    fun `onboarding refuses a username the directory could never accept, without asking it`() = runBlocking {
+        val auth = FakeAuthService.demo()
+        val demoDirectory = FakeUserDirectory.demo(auth)
+        var created = false
+        val strict = object : UserDirectory by demoDirectory {
+            override fun isValidUsername(username: String) = username != ".."
+            override suspend fun createUser(username: String, profile: NewUser): kotlinx.serialization.json.JsonObject {
+                created = true
+                return demoDirectory.createUser(username, profile)
+            }
+        }
+        val result = AuthFlows.submitOnboarding(NewUser("..", "A", "R", "a@r.io", ""), strict, auth)
+        assertEquals(AuthFlows.OnboardingResult.Error("An error occurred: Exception: ${AuthFlows.USERNAME_RULE}"), result)
+        assertEquals(false, created)
+    }
+
+    @Test
     fun `sign-up asks the directory for availability before creating the account`() = runBlocking {
         val auth = FakeAuthService.demo()
         var asked: String? = null

@@ -39,14 +39,24 @@ class Base(DeclarativeBase):
 # them, and a write racing the deletion can't leave orphans for whoever
 # claims the username next. Deferred: onboarding binds the username and adds
 # the profile and ledger doc in one flush, in any order.
-def _owner_fk() -> ForeignKey:
-    return ForeignKey("users.username", ondelete="CASCADE", deferrable=True, initially="DEFERRED")
+def _owner_fk(table: str) -> ForeignKey:
+    return ForeignKey(
+        "users.username", ondelete="CASCADE", deferrable=True, initially="DEFERRED",
+        name=f"{table}_owner_fkey",
+    )
+
+
+# The constraints a write racing account deletion can trip (main.py turns
+# exactly these into 401; any other integrity error stays a 500).
+OWNER_FKS = frozenset(
+    f"{t}_owner_fkey" for t in ("ledger_docs", "expenses", "incomes", "profiles", "reset_codes")
+)
 
 
 class LedgerDoc(Base):
     __tablename__ = "ledger_docs"
 
-    user_id: Mapped[str] = mapped_column(String, _owner_fk(), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, _owner_fk("ledger_docs"), primary_key=True)
     doc: Mapped[str] = mapped_column(String, primary_key=True)
 
 
@@ -61,7 +71,7 @@ class ExpenseRow(Base):
     __table_args__ = {"sqlite_autoincrement": True}
 
     id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
-    user_id: Mapped[str] = mapped_column(String, _owner_fk(), index=True)
+    user_id: Mapped[str] = mapped_column(String, _owner_fk("expenses"), index=True)
     year: Mapped[int] = mapped_column(BigId)
     month: Mapped[str] = mapped_column(String)
     category: Mapped[str] = mapped_column(String)
@@ -77,7 +87,7 @@ class IncomeRow(Base):
     __table_args__ = (UniqueConstraint("user_id", "year", "month"), {"sqlite_autoincrement": True})
 
     id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
-    user_id: Mapped[str] = mapped_column(String, _owner_fk(), index=True)
+    user_id: Mapped[str] = mapped_column(String, _owner_fk("incomes"), index=True)
     year: Mapped[int] = mapped_column(BigId)
     month: Mapped[str] = mapped_column(String)
     amount: Mapped[float] = mapped_column(Float(precision=53))
@@ -107,7 +117,7 @@ class ProfileRow(Base):
     """The legacy `{username}/user` document: {"user": {firstName, …, coins}}."""
     __tablename__ = "profiles"
 
-    username: Mapped[str] = mapped_column(String, _owner_fk(), primary_key=True)
+    username: Mapped[str] = mapped_column(String, _owner_fk("profiles"), primary_key=True)
     first_name: Mapped[str] = mapped_column(String)
     last_name: Mapped[str] = mapped_column(String)
     email: Mapped[str] = mapped_column(String)
@@ -121,7 +131,8 @@ class ResetCodeRow(Base):
 
     id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
     uid: Mapped[str] = mapped_column(
-        String, ForeignKey("users.uid", ondelete="CASCADE", deferrable=True, initially="DEFERRED"), index=True,
+        String, ForeignKey("users.uid", ondelete="CASCADE", deferrable=True, initially="DEFERRED",
+                           name="reset_codes_owner_fkey"), index=True,
     )
     code_hash: Mapped[str] = mapped_column(String)
     expires_at: Mapped[float] = mapped_column(Float(precision=53))

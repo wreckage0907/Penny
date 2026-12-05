@@ -2,10 +2,12 @@
 engine is a single shared connection, so it cannot interleave transactions."""
 import os
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from .conftest import register
 
@@ -107,7 +109,7 @@ def test_concurrent_wrong_reset_codes_still_burn_the_code_after_five(pg_app, sen
 def test_concurrent_password_changes_leave_one_winner_and_revoke_the_rest(new):
     """token_version was assigned, not incremented: both racers got working
     tokens. The loser's token was revoked by the winner's change: 401."""
-    codes = _hammer(new, lambda c, i: c.post("/auth/password", json={
+    codes = _together(N, lambda i: new.post("/auth/password", json={
         "current_password": "penny123", "new_password": f"newpass{i}"}).status_code)
     assert sorted(codes) == [200] + [401] * (N - 1)
 
@@ -133,3 +135,64 @@ def test_a_write_racing_account_deletion_leaves_nothing_for_the_next_owner(pg_ap
         assert set(codes[1:]) <= {200, 401}
         heir = {"Authorization": f"Bearer {register(c, 'gone', email='heir@penny.app')}"}
         assert c.get("/expenses/gone", headers=heir).json() == {}
+
+
+# --- PR #29 review, round 2 -----------------------------------------------------
+
+def _account(c, username):
+    return {"Authorization": f"Bearer {register(c, username)}"}
+
+
+def _deleted_mid_request(engine, client, auth, request):
+    """Deterministic interleaving: hold the account row, start [request],
+    wait until it is blocked on that row (after its token check passed),
+    delete the account, release. The request must then answer 401."""
+    uid = client.get("/auth/me", headers=auth).json()["uid"]
+    with engine.connect() as holder:
+        holder.execute(text("SELECT 1 FROM users WHERE uid = :u FOR UPDATE"), {"u": uid})
+        with ThreadPoolExecutor(1) as pool:
+            pending = pool.submit(request)
+            with engine.connect() as watcher:
+                for _ in range(250):
+                    waiting = watcher.execute(text(
+                        "SELECT count(*) FROM pg_stat_activity "
+                        "WHERE wait_event_type = 'Lock' AND datname = current_database()")).scalar()
+                    if waiting:
+                        break
+                    time.sleep(0.02)
+                else:
+                    pending.cancel()
+                    raise AssertionError("the request never waited on the account row")
+            holder.execute(text("DELETE FROM users WHERE uid = :u"), {"u": uid})
+            holder.commit()
+            return pending.result(timeout=10)
+
+
+def test_a_deletion_that_finds_the_account_already_deleted_is_a_401(engine, pg_app):
+    with TestClient(pg_app) as c:
+        auth = _account(c, "twice")
+        r = _deleted_mid_request(engine, c, auth, lambda: c.delete("/auth/me", headers=auth))
+    assert r.status_code == 401, r.text
+
+
+def test_a_password_change_that_finds_the_account_deleted_is_a_401(engine, pg_app):
+    with TestClient(pg_app) as c:
+        auth = _account(c, "torn")
+        r = _deleted_mid_request(engine, c, auth, lambda: c.post("/auth/password", headers=auth, json={
+            "current_password": "penny123", "new_password": "newpass1"}))
+    assert r.status_code == 401, r.text
+
+
+def test_an_in_place_expense_edit_waits_for_a_deletion_and_gets_a_401(engine, pg_app):
+    """The same-category PUT mutated a loaded row and hit StaleDataError
+    (500) when the deletion committed first. Data routes now share-lock the
+    account row, so they wait for a deletion in progress."""
+    with TestClient(pg_app) as c:
+        auth = _account(c, "edit")
+        c.post("/expenses/edit", headers=auth, json={
+            "name": "tea", "amount": 1, "category": "Food", "year": 2024, "month": "May"})
+        r = _deleted_mid_request(engine, c, auth, lambda: c.put(
+            "/expenses/edit", params={"year": 2024, "month": "May"}, headers=auth, json={
+                "old_name": "tea", "old_amount": 1, "old_category": "Food",
+                "new_name": "tea", "new_amount": 2, "new_category": "Food"}))
+    assert r.status_code == 401, r.text

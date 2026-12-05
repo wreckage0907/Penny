@@ -349,3 +349,28 @@ def test_reset_codes_are_stored_as_a_keyed_digest():
     assert hash_code(a, "uid", "123456") != hash_code(b, "uid", "123456")
     assert hash_code(a, "uid", "123456") != hashlib.sha256(b"uid:123456").hexdigest()
     assert a != b"a" * 32  # derived, not the JWT secret itself
+
+
+def test_dot_usernames_are_refused_even_percent_encoded(make_client):
+    c = make_client()
+    token = c.post("/auth/signup", json={"email": "dots@penny.app", "password": "penny123"}).json()["token"]
+    for name in ["%2E", "%2E%2E"]:
+        r = c.post(f"/onboarding/{name}", headers={"Authorization": f"Bearer {token}"}, json={
+            "first_name": "a", "last_name": "b", "email": "e", "phone": ""})
+        assert r.status_code == 400 and r.json() == {"detail": "invalid-username"}, name
+        assert c.get(f"/usernames/{name}").json() == {"available": False}
+
+
+def test_data_rows_need_a_live_account_on_every_backend(engine, app):
+    """The owner FKs hold on SQLite too (PRAGMA foreign_keys)."""
+    import pytest
+    from sqlalchemy.exc import IntegrityError
+    from sqlalchemy.orm import Session
+    from penny_api.models import ExpenseRow
+    with TestClient(app):  # app startup creates the tables
+        pass
+    with Session(engine) as db:
+        db.add(ExpenseRow(user_id="nobody", year=2024, month="May", category="Food", name="x",
+                          amount=1.0, year_seq=1, month_seq=1, category_seq=1))
+        with pytest.raises(IntegrityError):
+            db.commit()

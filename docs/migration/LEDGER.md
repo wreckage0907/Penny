@@ -201,6 +201,15 @@ dev reset codes logged on the server, Google/Phone "not available yet"):
   token no longer clobber a newer session. Login clears the previous
   account's prefs. Each has a test that failed before the fix (race tests
   use a barrier).
+  Round 2: data routes share-lock the account row (row first, then its
+  data rows, the same order as deletion), so an edit racing a deletion
+  waits and gets 401 instead of a StaleDataError 500. A mutation that finds
+  its account already deleted is a 401. The FK → 401 handler matches only
+  the named owner FKs and logs a warning. SQLite enforces the FKs too
+  (`PRAGMA foreign_keys`). "." and ".." are never usernames, and onboarding
+  checks the rule before asking the server. The mid-request deletion tests
+  are deterministic: they hold the row lock and delete while the request
+  waits.
 - **Deferred to the maintainer:** rate limiting on the auth endpoints
   (before any public deployment), and requiring the password server-side
   for `DELETE /auth/me` (today any valid token can delete the account; the

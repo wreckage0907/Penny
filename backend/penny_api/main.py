@@ -11,6 +11,7 @@ B1's routes. The legacy Firebase app keeps serving everything else.
 `PENNY_JWT_SECRET` (32+ characters) signs the tokens; the app refuses to
 start without it.
 """
+import logging
 import math
 import os
 import time
@@ -27,8 +28,10 @@ from sqlalchemy.exc import IntegrityError
 from .accounts import build_accounts, log_reset_code
 from .db import Database, make_engine
 from .ledger import build_router
-from .models import Base
+from .models import OWNER_FKS, Base
 from .security import Tokens
+
+log = logging.getLogger("uvicorn.error")
 
 
 def create_app(
@@ -71,7 +74,9 @@ def create_app(
         # write that passed the owner check while the account was being
         # deleted finds it gone at commit: answer like a revoked token.
         # Anything else is a real bug: 500, as before.
-        if "foreign key" in str(exc.orig).lower():
+        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        if constraint in OWNER_FKS:
+            log.warning("write for a deleted account refused (%s): %s", constraint, exc.orig)
             return JSONResponse(
                 status_code=401, content={"detail": "invalid-token"},
                 headers={"WWW-Authenticate": "Bearer"},

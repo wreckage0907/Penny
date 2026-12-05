@@ -22,8 +22,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from sqlalchemy import delete, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, InvalidRequestError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import ObjectDeletedError
 
 from .models import (
     EXPENSES_DOC, ExpenseRow, IncomeRow, LedgerDoc, ProfileRow, ResetCodeRow, UserRow,
@@ -35,7 +36,8 @@ RESET_TTL_SECONDS = 10 * 60  # FakeAuthService.RESET_TTL_MS
 MAX_RESET_ATTEMPTS = 5  # wrong codes before every pending code is dead
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # A username is a URL path segment and a Firestore-era collection name.
-USERNAME = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
+# "." and ".." would vanish from URL paths (they arrive percent-encoded).
+USERNAME = re.compile(r"^(?!\.{1,2}$)[A-Za-z0-9_.-]{1,40}$")
 _DUMMY_HASH = hash_password("timing-equaliser")
 
 log = logging.getLogger("uvicorn.error")
@@ -144,18 +146,27 @@ def build_accounts(
 
     me_dep = Depends(current_user)
 
-    def require_owner(user_id: str, user: UserRow = me_dep) -> UserRow:
-        """For /{user_id} routes: the path must be the caller's own username."""
+    def require_owner(user_id: str, user: UserRow = me_dep, db: Session = db_dep) -> UserRow:
+        """For /{user_id} routes: the path must be the caller's own username.
+        The account row stays share-locked for the request, so data writes
+        and account deletion serialize (row first, then its data rows, in
+        every path): a write never races a deletion into a 500."""
         if user.username is None or user.username != user_id:
             raise _fail(403, "forbidden")
+        lock_current(db, user, shared=True)
         return user
 
-    def lock_current(db: Session, user: UserRow) -> None:
-        """Re-read the caller's row FOR UPDATE: account mutations serialize.
-        A concurrent password change/reset that bumped the version first
-        revoked this request's token, so it fails like any revoked token."""
+    def lock_current(db: Session, user: UserRow, shared: bool = False) -> None:
+        """Re-read the caller's row FOR UPDATE (FOR SHARE when [shared]):
+        account mutations serialize. A concurrent password change/reset
+        that bumped the version first, or a deletion, revoked this request's
+        token, so it fails like any revoked token."""
         seen = user.token_version
-        db.refresh(user, with_for_update=True)
+        try:
+            db.refresh(user, with_for_update={"read": True} if shared else True)
+        except (ObjectDeletedError, InvalidRequestError):
+            db.rollback()
+            raise HTTPException(401, "invalid-token", headers={"WWW-Authenticate": "Bearer"})
         if user.token_version != seen:
             db.rollback()
             raise HTTPException(401, "invalid-token", headers={"WWW-Authenticate": "Bearer"})
