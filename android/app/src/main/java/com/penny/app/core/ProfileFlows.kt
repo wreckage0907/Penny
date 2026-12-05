@@ -85,7 +85,14 @@ object ProfileFlows {
         password: String,
     ): DeletionResult {
         val email = (auth.state.value as? AuthState.SignedIn)?.user?.email ?: ""
-        if (!auth.reauthenticate(email, password)) return DeletionResult.WrongPassword
+        val confirmed = try {
+            auth.reauthenticate(email, password)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return DeletionResult.Failed(e.toString()) // unreachable, not a wrong password
+        }
+        if (!confirmed) return DeletionResult.WrongPassword
         return when (val outcome = deleteAccount(auth, directory, prefs, username)) {
             is Outcome.Done -> DeletionResult.Deleted
             is Outcome.Failed -> DeletionResult.Failed(outcome.message)

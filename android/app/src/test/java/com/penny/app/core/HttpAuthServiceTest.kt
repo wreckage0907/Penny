@@ -282,5 +282,9 @@ class HttpAuthServiceTest {
         server.takeRequest()
         assertFalse(auth.reauthenticate("someone@else.com", "penny123"))
         assertEquals(2, server.requestCount)
+        // Unreachable is not a wrong password: the caller reports it as such.
+        assertThrows(java.io.IOException::class.java) {
+            runBlocking { offline().reauthenticate("ana@penny.app", "penny123") }
+        }
     }
 }

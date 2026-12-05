@@ -152,6 +152,15 @@ class ProfileFlowsTest {
             "An error occurred while deleting account: Exception: Failed to delete account on server"), failed)
         assertEquals(true, w.auth.state.value is AuthState.SignedIn)
 
+        // Offline: a failure, not "That password doesn't match".
+        val unreachable = object : AuthService by w.auth {
+            override suspend fun reauthenticate(email: String, password: String): Boolean =
+                throw java.io.IOException("offline")
+        }
+        assertEquals(true, ProfileFlows.confirmDeletion(unreachable, w.dir, w.prefs, "demo", "penny123")
+            is ProfileFlows.DeletionResult.Failed)
+        assertEquals(emptyList<String>(), w.deleted)
+
         assertEquals(ProfileFlows.DeletionResult.Deleted,
             ProfileFlows.confirmDeletion(w.auth, w.dir, w.prefs, "demo", "penny123"))
         assertEquals(listOf("demo"), w.deleted)

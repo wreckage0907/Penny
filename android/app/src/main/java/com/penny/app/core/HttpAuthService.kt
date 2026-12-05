@@ -212,15 +212,15 @@ class HttpAuthService(
         }
     }
 
-    /** POST /auth/reauthenticate for the signed-in account; false on anything else. */
+    /**
+     * POST /auth/reauthenticate for the signed-in account; false for a wrong
+     * password or another account. Transport errors throw [IOException]: an
+     * unreachable server is not a wrong password.
+     */
     override suspend fun reauthenticate(email: String, password: String): Boolean {
         val current = session ?: return false
         if (!email.equals(current.email, ignoreCase = true)) return false
-        val reply = try {
-            client.send(post("/auth/reauthenticate", buildJsonObject { put("password", password) }, current.token))
-        } catch (e: IOException) {
-            return false
-        }
+        val reply = client.send(post("/auth/reauthenticate", buildJsonObject { put("password", password) }, current.token))
         if (reply.code != 200) return false
         // The fresh token is what account deletion accepts for 5 minutes
         // (requires-recent-login); keep the old one if the answer has none.

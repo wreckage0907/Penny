@@ -392,7 +392,9 @@ private fun DeleteAccountModal(
                         }
                         is ProfileFlows.DeletionResult.Failed -> {
                             busy = false
-                            error = "Could not delete the account right now. Nothing was deleted."
+                            // Not "nothing was deleted": a later step can fail after
+                            // the profile went. Retrying finishes the job (404 = done).
+                            error = "Could not delete the account right now. Check your connection and try again."
                         }
                     }
                 }

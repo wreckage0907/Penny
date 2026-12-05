@@ -220,7 +220,8 @@ dev reset codes logged on the server, Google/Phone "not available yet"):
   the auth time. `/auth/reauthenticate` now also returns a fresh token,
   which `HttpAuthService` keeps; the delete modal already reauthenticated
   first, so the app's flow is unchanged. A stolen token can no longer wipe
-  an account.
+  an account. Accepted scope (Firebase's model too): editing data,
+  including deleting single expenses, needs only a valid token.
 - **Bug fix (Android, delete modal):** it ignored `deleteAccount`'s
   Outcome and closed as if the deletion had worked. The decision now lives
   in `ProfileFlows.confirmDeletion` (WrongPassword / Deleted / Failed),
