@@ -1,5 +1,6 @@
 package com.penny.app.core
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -47,6 +48,30 @@ class McqServiceContractTest {
         assertEquals("GET", req.method)
         assertEquals("/generate_questions/budgeting_and_expense_tracking?num_question=5", req.path)
         assertNull(req.getHeader("Content-Type"))
+    }
+
+    @Test
+    fun `B6, the signed-in user's token is sent, and none when signed out`() = runBlocking<Unit> {
+        server.enqueue(ok("""{"chapter":{"q1":$question}}"""))
+        McqService(server.url("/").toString().trimEnd('/'), token = { "tok-1" }).fetchQuestions("setting_financial_goals")
+        assertEquals("Bearer tok-1", server.takeRequest().getHeader("Authorization"))
+        server.enqueue(ok("""{"chapter":{"q1":$question}}"""))
+        service.fetchQuestions("setting_financial_goals")
+        assertNull(server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test
+    fun `B6, leaving the screen cancels the fetch instead of reporting a load failure`() = runBlocking<Unit> {
+        // OC review (PR #34, Low): cancellation was rewrapped as McqApiException.
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)) // answers never
+        var failure: Throwable? = null
+        val job = launch(kotlinx.coroutines.Dispatchers.IO) {
+            try { service.fetchQuestions("setting_financial_goals") } catch (e: Throwable) { failure = e; throw e }
+        }
+        server.takeRequest()
+        job.cancel()
+        job.join()
+        assertTrue("$failure", failure is kotlinx.coroutines.CancellationException)
     }
 
     @Test

@@ -33,7 +33,7 @@ from .db import Database, make_engine
 from .ledger import build_router
 from .models import OWNER_FKS, Base
 from .security import Tokens
-from . import chat, pictures, user_state
+from . import chat, content, pictures, user_state
 
 log = logging.getLogger("uvicorn.error")
 
@@ -45,6 +45,7 @@ def create_app(
     send_reset_code: Callable[[str, str], None] = log_reset_code,
     chat_transport: Optional[chat.Transport] = None,
     chat_model: str = "",
+    content_library: Optional[content.Library] = None,
 ) -> FastAPI:
     database = Database(engine or make_engine())
     secret = jwt_secret or os.getenv("PENNY_JWT_SECRET", "")
@@ -66,6 +67,8 @@ def create_app(
     app.include_router(user_state.build_router(database.session, require_owner, current_user, current_writer))
     # B5: profile pictures (/prof), links signed with a key derived from the token secret.
     app.include_router(pictures.build_router(database.session, require_owner, secret, clock))
+    # B6: course lessons and practice questions, read-only files shipped with the API.
+    app.include_router(content.build_router(current_user, content_library))
     # B4: Penny AI. GEMINI_API_KEY unset = /chat answers 503 chat-unavailable.
     if chat_transport is None:
         chat_transport, env_model = chat.transport_from_env()

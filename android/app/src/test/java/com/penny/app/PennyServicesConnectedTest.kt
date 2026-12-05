@@ -9,6 +9,10 @@ import com.penny.app.core.FakeExpenseBackend
 import com.penny.app.core.HttpAuthService
 import com.penny.app.core.HttpAllocationStore
 import com.penny.app.core.HttpChatModel
+import com.penny.app.core.HttpCourseContent
+import com.penny.app.core.FakeCourseContent
+import com.penny.app.core.McqService
+import com.penny.app.core.FakeMcqBackend
 import com.penny.app.core.HttpProfileImages
 import com.penny.app.core.FakeProfileImages
 import com.penny.app.core.FakeChatModel
@@ -60,6 +64,8 @@ class PennyServicesConnectedTest {
         assertTrue(services.auth is FakeAuthService)
         assertTrue(services.chat is FakeChatModel)
         assertTrue(services.profileImages is FakeProfileImages)
+        assertTrue(services.courses is FakeCourseContent)
+        assertTrue(services.mcq is FakeMcqBackend)
         assertTrue(api.getExpenses(2026, month).toString().contains("BigBasket Monthly"))
         assertEquals(1, services.allocations.forMonth("demo", 2026, month).size)
         assertEquals(0, server.requestCount)
@@ -114,11 +120,24 @@ class PennyServicesConnectedTest {
         assertTrue(services.learn is HttpLearnStore)
         assertTrue(services.chat is HttpChatModel)
         assertTrue(services.profileImages is HttpProfileImages)
+        assertTrue(services.courses is HttpCourseContent)
+        assertTrue(services.mcq is McqService)
         // Loaded for the signed-in account, never the demo journey.
         val deadline = System.currentTimeMillis() + 5_000
         while (services.learn.state.value.coins != 315 && System.currentTimeMillis() < deadline) Thread.sleep(10)
         assertEquals(LearnState(coins = 315), services.learn.state.value)
         assertEquals("Bearer tok-1", requests().single { it.path == "/learn/me" }.getHeader("Authorization"))
+    }
+
+    @Test
+    fun `B6 lessons and questions are fetched as the signed-in account`() = runBlocking<Unit> {
+        route()
+        val services = PennyServices.forApiUrl(server.url("/").toString(), { InMemorySessionStore(session) }, today)
+        services.courses.subfolders()
+        runCatching { services.mcq.fetchQuestions("setting_financial_goals") }
+        val seen = requests().filter { it.path != "/learn/me" }
+        assertEquals(listOf("/subfolder", "/generate_questions/setting_financial_goals?num_question=5"), seen.map { it.path })
+        assertTrue(seen.all { it.getHeader("Authorization") == "Bearer tok-1" })
     }
 
     @Test

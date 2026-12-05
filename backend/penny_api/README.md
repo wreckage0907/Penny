@@ -11,6 +11,7 @@ one surface at a time. The plan and every decision are in
 | B3 | `/meta/{user_id}` (GET `?year&month`, PUT), `/allocations/{user_id}` (GET `?year&month`, POST), `/learn/me` (GET/PUT) |
 | B4 | `POST /chat` (Penny AI on Gemini) |
 | B5 | `/prof/{user_id}` (GET/PUT/DELETE), `GET /prof/{user_id}/image?v&exp&sig` (signed link, no token) |
+| B6 | `GET /subfolder`, `GET /get-file/{unit}/{file}` (incl. `…/titles`), `GET /generate_questions/{chapter}` |
 
 The B1 routes keep the legacy wire contract response for response, quirks
 included (see `ledger.py`).
@@ -22,7 +23,7 @@ signed with `PENNY_JWT_SECRET`. A password change, reset or account
 deletion bumps the version, which revokes every older token. `/expenses`,
 `/income`, `/onboarding/{user_id}`, `/meta`, `/allocations` and `/prof` answer only
 the account that owns that username (403 otherwise); `/learn/me` and
-`/chat` act for the caller's own account. Login takes an email (case-insensitive) or a
+`/chat` act for the caller's own account; the B6 content routes need only a signed-in token. Login takes an email (case-insensitive) or a
 username. Passwords are hashed with scrypt. In dev, password-reset codes are
 logged on the server (`WARNING: DEV ONLY - password reset code for …`)
 instead of emailed.
@@ -54,6 +55,16 @@ sends a 640 px JPEG). `GET` returns a link to `/prof/{user_id}/image` signed
 with a key derived from `PENNY_JWT_SECRET`, valid until the end of the next
 hour and retired when the picture changes. The link's host is the one the
 request used (`http://10.0.2.2:8000/…` from the emulator).
+
+**Course content (B6).** Lessons and practice questions are read-only files
+shipped with the API under `content/`, read once at startup (restart to
+pick up a change): `content/courses/{unit}/{file}.md` mirrors the legacy
+Storage bucket's `content/{unit}/{file}.md`, so the real lessons drop in as
+they are; a lesson's title for `/get-file/{unit}/titles` is its first `#`
+heading (minus a leading `Lesson N:`). `content/questions.json` is the
+question bank, `{chapter: {"display": …, "questions": [{question, options,
+ans, hint}]}}`. Both hold the sample lessons and questions the app showed
+before B6; there is no question generation.
 
 **Penny AI (B4).** `GEMINI_API_KEY` enables `POST /chat`; without it the
 route answers 503 `chat-unavailable` and everything else works. The key
