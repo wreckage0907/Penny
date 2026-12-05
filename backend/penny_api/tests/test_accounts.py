@@ -239,8 +239,30 @@ def test_change_password_revokes_old_tokens_and_returns_a_new_one(make_client):
 
 def test_reauthenticate(make_client):
     ana = make_client("ana")
-    assert ana.post("/auth/reauthenticate", json={"password": PASSWORD}).json() == {"ok": True}
+    reply = ana.post("/auth/reauthenticate", json={"password": PASSWORD}).json()
+    assert set(reply) == {"ok", "token"} and reply["ok"] is True
+    # The fresh token is a working session token for the same account.
+    assert ana.get("/auth/me", headers={"Authorization": f"Bearer {reply['token']}"}).status_code == 200
     assert ana.post("/auth/reauthenticate", json={"password": "nope"}).status_code == 401
+
+
+def test_deleting_needs_a_recent_login_like_firebase(make_client, clock):
+    """A stolen or old token can't wipe the account: deleting the data or
+    the account needs a token from a sign-in or reauthentication in the
+    last 5 minutes (Firebase's requires-recent-login)."""
+    ana = make_client("ana")
+    ana.post("/expenses/ana", json={"name": "x", "amount": 1, "category": "F", "year": 2024, "month": "May"})
+    clock.now += 5 * 60 + 1
+    for r in (ana.delete("/onboarding/ana"), ana.delete("/auth/me")):
+        assert r.status_code == 403 and r.json() == {"detail": "requires-recent-login"}
+    assert ana.get("/expenses/ana").json() != {}  # nothing was deleted
+    fresh = ana.post("/auth/reauthenticate", json={"password": PASSWORD}).json()["token"]
+    ana.headers["Authorization"] = f"Bearer {fresh}"
+    assert ana.delete("/onboarding/ana").status_code == 200
+    assert ana.delete("/auth/me").status_code == 200
+    bob = make_client("bob")
+    clock.now += 5 * 60  # exactly 5 minutes after signing in is still recent
+    assert bob.delete("/auth/me").status_code == 200
 
 
 def test_deleting_the_account_cascades_and_frees_the_email_and_username(make_client):

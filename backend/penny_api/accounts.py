@@ -34,6 +34,9 @@ from .security import Tokens, hash_code, hash_password, verify_password
 MIN_PASSWORD = 6  # Firebase's rule, which the app's copy and fakes assume
 RESET_TTL_SECONDS = 10 * 60  # FakeAuthService.RESET_TTL_MS
 MAX_RESET_ATTEMPTS = 5  # wrong codes before every pending code is dead
+# Firebase's requires-recent-login: deleting data or the account needs a
+# token minted by a sign-in or reauthentication this recently.
+RECENT_LOGIN_SECONDS = 5 * 60
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # A username is a URL path segment and a Firestore-era collection name.
 # "." and ".." would vanish from URL paths (they arrive percent-encoded).
@@ -146,6 +149,20 @@ def build_accounts(
 
     me_dep = Depends(current_user)
 
+    def recent_login(
+        credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
+        user: UserRow = me_dep,
+    ) -> UserRow:
+        """For destructive routes: a stolen (or just old) token is not enough;
+        the app reauthenticates with the password first (POST
+        /auth/reauthenticate returns a fresh token)."""
+        claims = tokens.read(credentials.credentials)  # valid: current_user passed
+        if claims is None or clock() - claims.issued_at > RECENT_LOGIN_SECONDS:
+            raise _fail(403, "requires-recent-login")
+        return user
+
+    recent_dep = Depends(recent_login)
+
     def require_owner(
         user_id: str, request: Request, user: UserRow = me_dep, db: Session = db_dep,
     ) -> UserRow:
@@ -246,10 +263,11 @@ def build_accounts(
     def reauthenticate(body: Password, user: UserRow = me_dep):
         if not verify_password(body.password, user.password_hash):
             raise _fail(401, "invalid-credential")
-        return {"ok": True}
+        # A fresh token: what the destructive routes accept for 5 minutes.
+        return {"ok": True, "token": tokens.issue(user.uid, user.token_version)}
 
     @router.delete("/auth/me")
-    def delete_account(user: UserRow = me_dep, db: Session = db_dep):
+    def delete_account(user: UserRow = recent_dep, db: Session = db_dep):
         lock_current(db, user)
         if user.username is not None:
             delete_user_data(db, user.username)
@@ -370,7 +388,9 @@ def build_accounts(
         return _profile_json(profile, coins=False)  # legacy update omits coins
 
     @router.delete("/onboarding/{user_id}")
-    def delete_profile(user_id: str, _: UserRow = Depends(require_owner), db: Session = db_dep):
+    def delete_profile(
+        user_id: str, _: UserRow = Depends(require_owner), __: UserRow = recent_dep, db: Session = db_dep,
+    ):
         if db.get(ProfileRow, user_id) is None:
             raise _fail(404, "User not found")
         # Data only; the account itself goes with DELETE /auth/me (the app

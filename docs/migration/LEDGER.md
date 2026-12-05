@@ -213,11 +213,30 @@ dev reset codes logged on the server, Google/Phone "not available yet"):
   download must not block a deletion), onboarding and the claims setters
   lock the account like every other mutation, and SQLite FK failures map
   to 401 as on Postgres.
-- **Deferred to the maintainer:** rate limiting on the auth endpoints
-  (before any public deployment), and requiring the password server-side
-  for `DELETE /auth/me` (today any valid token can delete the account; the
-  app's password prompt is client-side). Username-less accounts can't
-  delete themselves from the app (`ProfileFlows` needs a username).
+- **Recent login for destructive routes** (maintainer delegated the call,
+  2026-12-05): `DELETE /auth/me` and `DELETE /onboarding/{u}` need a token
+  issued in the last 5 minutes (403 `requires-recent-login`, Firebase's
+  rule and text). Every token is minted at an authentication, so `iat` is
+  the auth time. `/auth/reauthenticate` now also returns a fresh token,
+  which `HttpAuthService` keeps; the delete modal already reauthenticated
+  first, so the app's flow is unchanged. A stolen token can no longer wipe
+  an account.
+- **Bug fix (Android, delete modal):** it ignored `deleteAccount`'s
+  Outcome and closed as if the deletion had worked. The decision now lives
+  in `ProfileFlows.confirmDeletion` (WrongPassword / Deleted / Failed),
+  pinned by JVM tests.
+- **Deployment checklist** (decided: before any public deployment, not
+  now; nothing is deployed): rate limiting on login, sign-up and reset;
+  secret management and rotation for `PENNY_JWT_SECRET`; Alembic
+  migrations (`create_all` until then; there is no production data); real
+  email delivery for reset codes; TLS and proxy keep-alive of at least 4 s
+  (`pennyHttpClient`).
+- **Kept as decided** (maintainer delegated, 2026-12-05): `{sent:false}`
+  for an unknown reset email (the v2.1 screen design asks for it), the
+  debug-only cleartext overlay, and the B1 DELETE-encoding fix.
+  Username-less accounts can't delete themselves from the app
+  (`ProfileFlows` needs a username; this only happens after an interrupted
+  sign-up, and login now sends them to onboarding).
 - **Not yet ported** (still fakes in connected mode): profile pictures,
   TransactionMeta, allocations, learning progress (connected mode shows
   the demo learning state for every account), market, chat. Firestore

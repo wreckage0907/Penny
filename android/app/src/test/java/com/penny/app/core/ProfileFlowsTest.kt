@@ -135,4 +135,26 @@ class ProfileFlowsTest {
         assertEquals(ProfileFlows.Outcome.Failed("An error occurred while deleting account: java.io.IOException: reset"),
             ProfileFlows.deleteAccount(w.auth, failing, w.prefs, "demo"))
     }
+
+    @Test
+    fun `the delete modal checks the password first, then reports the real outcome`() = runBlocking {
+        val w = World()
+        assertEquals(ProfileFlows.DeletionResult.WrongPassword,
+            ProfileFlows.confirmDeletion(w.auth, w.dir, w.prefs, "demo", "wrong"))
+        assertEquals(emptyList<String>(), w.deleted) // nothing touched
+
+        // B2: a server that refuses the deletion is a failure, not "deleted".
+        val refusing = object : UserDirectory by w.dir {
+            override suspend fun deleteUser(username: String) = false
+        }
+        val failed = ProfileFlows.confirmDeletion(w.auth, refusing, w.prefs, "demo", "penny123")
+        assertEquals(ProfileFlows.DeletionResult.Failed(
+            "An error occurred while deleting account: Exception: Failed to delete account on server"), failed)
+        assertEquals(true, w.auth.state.value is AuthState.SignedIn)
+
+        assertEquals(ProfileFlows.DeletionResult.Deleted,
+            ProfileFlows.confirmDeletion(w.auth, w.dir, w.prefs, "demo", "penny123"))
+        assertEquals(listOf("demo"), w.deleted)
+        assertEquals(AuthState.SignedOut, w.auth.state.value)
+    }
 }

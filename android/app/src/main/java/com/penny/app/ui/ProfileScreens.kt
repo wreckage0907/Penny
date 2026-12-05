@@ -379,19 +379,23 @@ private fun DeleteAccountModal(
                 if (busy) return@PennyButton
                 busy = true
                 scope.launch {
-                    val email = (services.auth.state.value as? com.penny.app.core.AuthState.SignedIn)?.user?.email ?: ""
-                    if (!services.auth.reauthenticate(email, password)) {
-                        busy = false
-                        error = "That password doesn't match. Try again."
-                        return@launch
-                    }
-                    try {
-                        ProfileFlows.deleteAccount(services.auth, services.users, services.prefs, username)
-                        onDeleted()
+                    val result = try {
+                        ProfileFlows.confirmDeletion(services.auth, services.users, services.prefs, username, password)
                     } catch (e: Exception) {
-                        busy = false
-                        error = "Could not delete the account right now. Nothing was deleted."
-                    }                }
+                        ProfileFlows.DeletionResult.Failed(e.toString())
+                    }
+                    when (result) {
+                        ProfileFlows.DeletionResult.Deleted -> onDeleted()
+                        ProfileFlows.DeletionResult.WrongPassword -> {
+                            busy = false
+                            error = "That password doesn't match. Try again."
+                        }
+                        is ProfileFlows.DeletionResult.Failed -> {
+                            busy = false
+                            error = "Could not delete the account right now. Nothing was deleted."
+                        }
+                    }
+                }
             },
             Modifier.padding(top = 12.dp), kind = BtnKind.DANGER, tag = "delete-account-confirm",
         )

@@ -212,6 +212,16 @@ class HttpAuthServiceTest {
     }
 
     @Test
+    fun `deleteCurrentUser without a recent login says so in Firebase's words`() = runBlocking<Unit> {
+        store.write(ana)
+        reply(403, """{"detail":"requires-recent-login"}""")
+        val auth = service()
+        val e = assertThrows(AuthFailure::class.java) { runBlocking { auth.deleteCurrentUser() } }
+        assertEquals(HttpAuthService.REQUIRES_RECENT_LOGIN, e.dartText)
+        assertTrue(auth.state.value is AuthState.SignedIn)
+    }
+
+    @Test
     fun `deleteCurrentUser keeps the session when the server fails`() = runBlocking<Unit> {
         store.write(ana)
         reply(500, "boom")
@@ -258,13 +268,17 @@ class HttpAuthServiceTest {
     fun `reauthenticate checks the password for the signed-in account only`() = runBlocking<Unit> {
         store.write(ana)
         val auth = service()
-        reply(200, """{"ok":true}""")
+        reply(200, """{"ok":true,"token":"tok-fresh"}""")
         assertTrue(auth.reauthenticate("ana@penny.app", "penny123"))
+        // The fresh token replaces the session's: deletion needs a recent login.
+        assertEquals("tok-fresh", auth.token())
+        assertEquals("tok-fresh", store.read()!!.token)
         val req = server.takeRequest()
         assertEquals("/auth/reauthenticate", req.path)
         assertEquals("Bearer tok-1", req.getHeader("Authorization"))
         reply(401, """{"detail":"invalid-credential"}""")
         assertFalse(auth.reauthenticate("ana@penny.app", "nope"))
+        assertEquals("tok-fresh", auth.token())
         server.takeRequest()
         assertFalse(auth.reauthenticate("someone@else.com", "penny123"))
         assertEquals(2, server.requestCount)

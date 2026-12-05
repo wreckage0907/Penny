@@ -52,6 +52,9 @@ def hash_code(key: bytes, uid: str, code: str) -> str:
 class TokenClaims:
     uid: str
     version: int
+    # Every token is issued at an authentication (sign-up, login, reauth,
+    # password change; there are no refresh tokens), so iat = auth time.
+    issued_at: int = 0
 
 
 class Tokens:
@@ -83,4 +86,5 @@ class Tokens:
             return None
         if not isinstance(payload.get("sub"), str) or not isinstance(payload.get("ver"), int):
             return None
-        return TokenClaims(payload["sub"], payload["ver"])
+        iat = payload.get("iat")
+        return TokenClaims(payload["sub"], payload["ver"], iat if isinstance(iat, int) else 0)

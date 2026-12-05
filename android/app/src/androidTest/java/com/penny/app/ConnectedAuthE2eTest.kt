@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavHostController
@@ -11,6 +12,7 @@ import androidx.navigation.compose.rememberNavController
 import com.penny.app.core.AuthState
 import com.penny.app.core.HttpAuthService
 import com.penny.app.core.InMemorySessionStore
+import com.penny.app.core.StoredSession
 import com.penny.app.ui.PennyApp
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
@@ -67,6 +69,10 @@ class ConnectedAuthE2eTest {
                     // login screen) while this claims read is still in flight.
                     path == "/auth/me" -> json(200, """{"uid":"uid-1","email":"ana@penny.app","claims":{"username":"ana","fullName":"Ana Rao"}}""")
                         .setHeadersDelay(400, TimeUnit.MILLISECONDS)
+                    path == "/auth/reauthenticate" -> json(200, """{"ok":true,"token":"tok-fresh"}""")
+                    // The server refuses the deletion (e.g. requires-recent-login).
+                    path == "/onboarding/ana" && request.method == "DELETE" ->
+                        json(403, """{"detail":"requires-recent-login"}""")
                     path.startsWith("/expenses/ana") -> json(200, "{}")
                     path.startsWith("/income/ana") -> json(200, "{}")
                     path == "/onboarding/ana" ->
@@ -149,6 +155,35 @@ class ConnectedAuthE2eTest {
             } == true
         }
         runBlocking { assertEquals(null, services.prefs.username()) }
+    }
+
+    @Test
+    fun aDeletionTheServerRefusesKeepsTheDialogOpenAndTheAccount() {
+        val stored = StoredSession("tok-1", "uid-1", "ana@penny.app", mapOf("username" to "ana", "fullName" to "Ana Rao"))
+        val services = PennyServices.connected(server.url("").toString(), InMemorySessionStore(stored))
+        compose.setContent { PennyApp(services) }
+
+        compose.waitUntil(10_000) { compose.onAllNodesWithTagExists("nav-profile") }
+        compose.onNodeWithTag("nav-profile").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("profile-page") }
+        compose.onNodeWithTag("profile-delete").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("delete-account-modal") }
+        compose.onNodeWithTag("delete-password-input").performTextInput("penny123")
+        compose.waitForIdle()
+        compose.onNodeWithTag("delete-account-confirm").performClick()
+        try {
+            compose.waitUntil(10_000) { compose.onAllNodesWithTagExists("delete-error") }
+        } catch (t: Throwable) {
+            // What the app asked the server, to tell a slow flow from a wrong one.
+            throw AssertionError("no delete-error; requests: ${seen.map { "${it.method} ${it.path}" }}", t)
+        }
+        compose.onNodeWithTag("delete-account-modal").assertIsDisplayed()
+        assertTrue(services.auth.state.value is AuthState.SignedIn)
+        // The deletion went out with the fresh token reauthentication returned.
+        val delete = seen.first { it.method == "DELETE" }
+        assertEquals("/onboarding/ana", delete.path)
+        assertEquals("Bearer tok-fresh", delete.getHeader("Authorization"))
+        assertTrue(seen.none { it.path == "/auth/me" && it.method == "DELETE" })
     }
 
     @Test

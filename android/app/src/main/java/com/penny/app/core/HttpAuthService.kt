@@ -185,6 +185,7 @@ class HttpAuthService(
         val reply = client.send(
             Request.Builder().url("$baseUrl/auth/me").bearer(current.token).delete().build(),
         )
+        if (reply.code == 403) throw AuthFailure(REQUIRES_RECENT_LOGIN)
         if (reply.code != 200 && reply.code != 401) {
             throw AuthFailure("Exception: Failed to delete account: ${reply.body}")
         }
@@ -215,15 +216,24 @@ class HttpAuthService(
     override suspend fun reauthenticate(email: String, password: String): Boolean {
         val current = session ?: return false
         if (!email.equals(current.email, ignoreCase = true)) return false
-        return try {
-            client.send(post("/auth/reauthenticate", buildJsonObject { put("password", password) }, current.token)).code == 200
+        val reply = try {
+            client.send(post("/auth/reauthenticate", buildJsonObject { put("password", password) }, current.token))
         } catch (e: IOException) {
-            false
+            return false
         }
+        if (reply.code != 200) return false
+        // The fresh token is what account deletion accepts for 5 minutes
+        // (requires-recent-login); keep the old one if the answer has none.
+        val fresh = runCatching { (Json.parseToJsonElement(reply.body) as JsonObject).string("token") }.getOrNull()
+        if (fresh != null) rememberIfCurrent(current, current.copy(token = fresh))
+        return true
     }
 
     companion object {
         const val SOCIAL_UNAVAILABLE = "Google and Phone sign-in aren't available yet. Use your email and password."
+        /** Firebase's text for the same rule (deleting needs a recent sign-in). */
+        const val REQUIRES_RECENT_LOGIN =
+            "[firebase_auth/requires-recent-login] This operation is sensitive and requires recent authentication. Log in again before retrying this request."
         const val NETWORK_FAILED =
             "[firebase_auth/network-request-failed] A network error (such as timeout, interrupted connection or unreachable host) has occurred."
 
