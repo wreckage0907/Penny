@@ -85,8 +85,8 @@ clone); that is a separate decision if it's ever wanted.
 | B3 | TransactionMeta, AllocationStore, LearnStore | merged (PR #31, b9cb6cc) | `/meta`, `/allocations`, `/learn/me`; Android `HttpTransactionMeta`, `HttpAllocationStore`, `HttpLearnStore` |
 | B4 | Penny AI chat (Gemini, server-side key) | merged (PR #32, 0c1a210) | `POST /chat`; Android `HttpChatModel` |
 | B5 | Profile pictures | merged (PR #33, bb8f29c) | `/prof/{username}` + signed image links; Android `HttpProfileImages`, system photo picker, `AvatarImages` |
-| B6 | Course content + MCQ question bank | in review | Legacy `/subfolder`, `/get-file`, `/generate_questions` served from files shipped with the API; Android `HttpCourseContent`, token-carrying `McqService` |
-| B7+ | Stocks | not started | `/live` + `/historical` |
+| B6 | Course content + MCQ question bank | merged (PR #34, 40780f4) | Legacy `/subfolder`, `/get-file`, `/generate_questions` served from files shipped with the API; Android `HttpCourseContent`, token-carrying `McqService` |
+| B7 | Market data (stocks) | in review | `/stocks/live` + `/stocks/historical` from Yahoo Finance's chart API; Android `HttpStockMarket`. Connected mode now has no fakes left |
 
 **B1 decisions:**
 - **Contract preserved.** Paths, bodies, status codes, `"404: …"` details sent
@@ -247,7 +247,7 @@ dev reset codes logged on the server, Google/Phone "not available yet"):
   sign-up, and login now sends them to onboarding).
 - **Not yet ported** (still fakes in connected mode): profile pictures,
   market. (B3 below ports TransactionMeta, allocations and learning
-  progress; B4 ports chat; B5 profile pictures; B6 course content and MCQ.) Firestore users are not migrated.
+  progress; B4 ports chat; B5 profile pictures; B6 course content and MCQ; B7 market data.) Firestore users are not migrated.
 
 **B3 decisions** (maintainer delegated, 2026-12-05: "take the best
 decision"). New behaviour throughout; the Flutter app and legacy API had
@@ -456,6 +456,45 @@ for now and mcq question and start that migration"). Replaces the legacy
   `/generate_questions/introduction_to_personal_finance` and graded
   answer B correct (+15 ◈).
 
+**B7 decisions** (maintainer, 2026-12-05: "go ahead and do the migration").
+Replaces the legacy `routers/livestock.py` market routes:
+- **Data source: still Yahoo Finance.** yfinance wraps Yahoo's chart API;
+  the Penny API calls that API directly with httpx (already a dependency)
+  instead of adding yfinance + pandas. No key; only the ticker and dates
+  leave the server. Unofficial API, as yfinance always was: if Yahoo
+  changes it, the stock chart stops updating (502) and nothing else breaks.
+- **Kept:** `GET /stocks/live?ticker` (the latest session's minute bars,
+  yfinance `period="1d", interval="1m"`) and `GET /stocks/historical?ticker&
+  start_date&end_date` (daily bars, `end` exclusive, split/dividend-adjusted
+  like yfinance's `auto_adjust`, `Dividends`/`Stock Splits` from Yahoo's
+  events), both in the legacy `to_dict(orient="index")` shape: exchange-local
+  `"YYYY-MM-DD HH:MM:SS"` keys in order, daily bars at midnight of the
+  exchange's date, prices always JSON floats (the app refuses an int Close),
+  an unknown or impossible ticker `{}`.
+- **Changed:**
+  - A signed-in token is required (B2 convention).
+  - A bad date is 400 `invalid-date` (strptime raised, a 500); dates must be
+    ASCII and between 1970 and 2100. A missing `start_date` means yesterday
+    through now, as the legacy code intended (it crashed on its own
+    `end_date` datetime).
+  - A bar without a close is left out (NaN broke the legacy JSON encoding).
+  - Yahoo unreachable or malformed → 502 `market-unavailable` (yfinance
+    printed the error and answered `{}`); the app keeps its chart either way.
+  - Answers are cached (live 1 min, historical 15 min, shared by everyone)
+    and each account may ask 60 times a minute (429 `market-rate-limited`),
+    so the API is not an open proxy to Yahoo. `PENNY_MARKET_DATA=off` → 503.
+  - Tests never reach Yahoo: conftest's app has an offline market.
+- **Not ported:** `/stocks/buy`, `/stocks/sell` (they never worked: KeyError
+  on `finances['user']`; Flutter and the native app trade locally) and the
+  `get-stock` centralcharts scraper (unused).
+- **Android:** `HttpStockMarket`, main-safe through the shared `send`
+  (pinned by `StockMarketMainThreadTest`), query values encoded (`^NSEI` →
+  `%5ENSEI`; Flutter sent them raw). The price card stays hard-coded
+  ($387, …): a Flutter quirk the parity port keeps; only the chart is live.
+- **Live (emulator → uvicorn → Yahoo):** the Market page charted AAPL's 391
+  real minute bars of the last session and a year of daily closes on 1Y;
+  ^NSEI's week came back on IST dates; an unknown symbol answered `{}`.
+
 ## Feature parity
 
 | Feature | Flutter source (`mobile/lib/`) | Native status | Chunk / PR | Notes |
@@ -470,7 +509,7 @@ for now and mcq question and start that migration"). Replaces the legacy
 | Auth (login/signup/onboarding) | `Services/auth.dart`, `Pages/login/*`, `Pages/home/onboarding_page.dart` | verified on FAKES (e2e + visual) | 007 | Screens + `AuthFlows` on `FakeAuthService` / `FakeUserDirectory` / `InMemoryUserPrefs`; real auth stack pending maintainer decision; image upload not mimicked |
 | Home (greeting, news carousel, grid) | `Pages/home/home.dart` | verified on FAKES (e2e + visual) | 008 | `HomeLogic` + `HomeScreen`; news = bundled `finance.json` (20 articles, 20 pages); avatar via `ProfileImages` seam (fake: no pictures) |
 | Chatbot (Gemini) | `Pages/chatbot/chatbot_page.dart` | verified on FAKES (e2e + visual); connected to Gemini via the Penny API (B4) | 015, B4 | `ChatLogic` + `PennyAiScreen` on a `ChatModel` seam; `HttpChatModel` → `POST /chat` with the key server-side (Flutter bundled it in the app) |
-| Stock emulator | `Pages/stocks/stock_profile.dart` | verified on FAKES (e2e + visual) | 014 | `StockLogic` + `StockScreen`; local-only trading kept; market = `StockMarket` seam with a deterministic synthetic fake (real: yfinance via /stocks/live, /historical) |
+| Stock emulator | `Pages/stocks/stock_profile.dart` | verified on FAKES (e2e + visual); market data on the Penny API (B7) | 014, B7 | `StockLogic` + `StockScreen`; local-only trading kept; market = `StockMarket` seam: the synthetic fake in the demo world, `HttpStockMarket` (Yahoo Finance via the Penny API) when connected |
 | Profile settings / edit profile | `Pages/home/profile_settings.dart`, `edit_profile.dart` | verified on FAKES (e2e + visual); pictures on the Penny API (B5) | 012, B5 | `ProfileFlows` + screens; picture via system photo picker → `ProfileImages` PUT/DELETE; Firebase error texts mimicked (unverified) |
 
 ## Service mimicry (maintainer decision 2026-11-17)
