@@ -393,6 +393,14 @@ backend migration"). Replaces the legacy `/prof` routes on Firebase Storage:
 - **Review fix (PR #33, OpenCode round 1, Low):** a `Content-Length` of
   non-ASCII digits ("²") or thousands of digits made `int()` raise (500);
   only ASCII digit strings are parsed now, and an absurdly long one is 413.
+- **Bug fix (found by a CI flake on PR #33):** Penny AI dropped a question
+  sent before the month's snapshot had loaded (`context ?: return`). When
+  connected, loading takes several API calls, so a quick tap on a chip did
+  nothing, and `ConnectedChatE2eTest` timed out on a cold CI emulator. The
+  question now shows as pending and waits for the snapshot. Pinned by
+  `AiE2eTest.aQuestionSentWhileTheMonthIsStillLoadingIsAnsweredOnceItLoads`,
+  which holds the expense load until after the send and fails without the
+  fix.
 
 ## Feature parity
 

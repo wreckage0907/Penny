@@ -137,4 +137,56 @@ class AiE2eTest {
         // The user's message stays in the thread.
         assertTrue(compose.onAllNodesWithTextExists("Can I increase my SIP next month?"))
     }
+
+    /**
+     * CI flake on PR #33 (ConnectedChatE2eTest on a cold emulator): a question
+     * sent before the month's snapshot loaded was dropped silently. It now
+     * waits for the snapshot and is answered from it.
+     */
+    @Test
+    fun aQuestionSentWhileTheMonthIsStillLoadingIsAnsweredOnceItLoads() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val defaults = PennyServices.fakes(signedIn = true)
+        val asked = java.util.concurrent.CopyOnWriteArrayList<Pair<String, AiContext>>()
+        val model = object : ChatModel {
+            override fun reply(question: String, context: AiContext): Flow<ChatEvent> = flow {
+                asked += question to context
+                emit(ChatEvent.Text(listOf("Answered from your month.")))
+            }
+        }
+        val slowExpenses: (String) -> com.penny.app.core.ExpenseApi = { user ->
+            val real = defaults.expenses(user)
+            object : com.penny.app.core.ExpenseApi by real {
+                override suspend fun getExpenses(year: Int?, month: String?): kotlinx.serialization.json.JsonObject {
+                    gate.await()
+                    return real.getExpenses(year, month)
+                }
+            }
+        }
+        val services = PennyServices(
+            auth = defaults.auth, users = defaults.users, prefs = defaults.prefs,
+            profileImages = defaults.profileImages, expenses = slowExpenses,
+            meta = defaults.meta, allocations = defaults.allocations, learn = defaults.learn,
+            chat = model,
+        )
+        compose.setContent { PennyApp(services) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("home-ai") }
+        compose.onNodeWithTag("home-ai").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("ai-page") }
+
+        compose.onNodeWithTag("ai-input").performTextInput("How is my budget?")
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-send").performClick()
+        compose.waitForIdle()
+        // Sent, still waiting for the month: shown as pending, nothing asked yet.
+        assertTrue(compose.onAllNodesWithTextExists("How is my budget?"))
+        assertTrue(asked.isEmpty())
+
+        gate.complete(Unit)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextExists("Answered from your month.", substring = true) }
+        assertEquals("How is my budget?", asked.single().first)
+        // Grounded in the loaded month, not an empty stand-in.
+        assertEquals(85_000.0, asked.single().second.plan.income, 0.0)
+        assertTrue(asked.single().second.txCount > 0)
+    }
 }

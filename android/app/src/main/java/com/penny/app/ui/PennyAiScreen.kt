@@ -51,6 +51,9 @@ import com.penny.app.core.BudgetCategories
 import com.penny.app.core.ChatEvent
 import com.penny.app.core.ChatLogic
 import com.penny.app.core.DashboardFlows
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import com.penny.app.core.ExpenseAggregation
 import com.penny.app.core.ExpenseDashboardText
 import com.penny.app.core.Inr
@@ -140,7 +143,6 @@ fun PennyAiScreen(services: PennyServices, navigate: (String) -> Unit) {
     fun send(text: String) {
         val question = text.trim()
         if (question.isEmpty() || pending) return
-        val ctx = context ?: return
         input = ""
         failed = false
         val earlier = ChatLogic.historyFor(history[current] ?: emptyList())
@@ -148,6 +150,10 @@ fun PennyAiScreen(services: PennyServices, navigate: (String) -> Unit) {
         pending = true
         scope.launch {
             try {
+                // A question sent before the month's snapshot has loaded (a
+                // few API calls when connected) waits for it; it used to be
+                // dropped silently.
+                val ctx = context ?: snapshotFlow { context }.filterNotNull().first()
                 services.chat.reply(question, ctx, earlier).collect { event ->
                     val base = history[current] ?: emptyList()
                     history[current] = when (event) {
