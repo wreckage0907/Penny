@@ -50,8 +50,10 @@ def sniff(data: bytes) -> Optional[str]:
 
 async def picture_body(request: Request) -> bytes:
     """The request body, refused past [MAX_PICTURE_BYTES] without reading it all."""
-    declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > MAX_PICTURE_BYTES:
+    declared = request.headers.get("content-length", "")
+    # ASCII digits only ("²".isdigit() is true, and int() refuses it and
+    # absurdly long strings); anything else falls to the streamed cap.
+    if declared.isascii() and declared.isdigit() and (len(declared) > 18 or int(declared) > MAX_PICTURE_BYTES):
         raise HTTPException(413, "picture-too-large")
     chunks, size = [], 0
     async for chunk in request.stream():

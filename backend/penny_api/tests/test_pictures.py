@@ -158,3 +158,10 @@ def test_deleting_the_data_or_the_account_removes_the_picture(make_client, anon)
     assert heir.get("/prof/carol").json() == {"url": None}
     put(heir, "carol", PNG)
     assert image(anon, url).status_code == 404
+
+
+@pytest.mark.parametrize("declared", ["9" * 5000, "\u00b2", "12abc", "-5", ""])
+def test_a_strange_content_length_is_never_a_500(alice, declared):
+    """OC review: Content-Length "²" or 5000 digits made int() raise (500)."""
+    r = alice.put("/prof/alice", content=JPEG, headers={"Content-Length": declared.encode("latin-1")})  # raw header bytes
+    assert r.status_code in (200, 400, 413, 415), (r.status_code, r.text)

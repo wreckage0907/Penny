@@ -390,6 +390,9 @@ backend migration"). Replaces the legacy `/prof` routes on Firebase Storage:
   or "Your details were saved, but the photo was not…", and Save can be
   retried. The result is handled on Main (the connected e2e caught the
   same off-main navigation as B2/B3).
+- **Review fix (PR #33, OpenCode round 1, Low):** a `Content-Length` of
+  non-ASCII digits ("²") or thousands of digits made `int()` raise (500);
+  only ASCII digit strings are parsed now, and an absurdly long one is 413.
 
 ## Feature parity
 
