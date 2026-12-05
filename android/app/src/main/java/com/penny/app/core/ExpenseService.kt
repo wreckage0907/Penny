@@ -158,7 +158,9 @@ class ExpenseService(
                 override fun onResponse(call: Call, response: Response) {
                     val result = try {
                         response.use { it.code to (it.body?.string() ?: "") }
-                    } catch (e: IOException) {
+                    } catch (e: Exception) {
+                        // IOException mid-body, or e.g. an unsupported charset:
+                        // always resume, never leave the caller suspended.
                         cont.resumeWithException(e)
                         return
                     }

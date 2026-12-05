@@ -120,7 +120,16 @@ def _expenses_tree(rows: List[ExpenseRow]) -> Dict[str, dict]:
     for row in rows:
         months = tree.setdefault(str(row.year), {})
         categories = months.setdefault(row.month, {"categories": {}})["categories"]
-        categories.setdefault(row.category, []).append({"name": row.name, "amount": row.amount})
+        categories.setdefault(row.category, []).append(row)
+    # Keys come in key-creation order (the row sort); items within a list are
+    # in append order (row id), even if racing creators of the same new key
+    # recorded different sequence numbers.
+    for months in tree.values():
+        for month in months.values():
+            for category, items in month["categories"].items():
+                month["categories"][category] = [
+                    {"name": r.name, "amount": r.amount} for r in sorted(items, key=lambda r: r.id)
+                ]
     return tree
 
 

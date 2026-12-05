@@ -316,3 +316,23 @@ def test_years_beyond_32_bits_round_trip(client):
     income(client, 5, year=2**31)
     assert client.get(f"/expenses/{U}", params={"year": 2**31}).json() != {str(2**31): {}}
     assert client.get(f"/income/{U}").json() == {str(2**31): {"February": 5.0}}
+
+
+def test_items_stay_in_append_order_when_racing_creators_recorded_different_key_seqs(engine, client):
+    # The state two concurrent creators of a new category can leave: each
+    # row saw no committed key and used its own id as category_seq.
+    from sqlalchemy.orm import Session
+    from penny_api.models import ExpenseRow
+
+    add(client, "first", 1, category="New")
+    with Session(engine) as db:
+        first = db.query(ExpenseRow).one()
+        racer = ExpenseRow(user_id=U, year=2024, month="February", category="New", name="racer",
+                           amount=2, year_seq=first.year_seq, month_seq=first.month_seq, category_seq=0)
+        db.add(racer)
+        db.flush()
+        racer.category_seq = racer.id  # its own id, not the key's
+        db.commit()
+    add(client, "last", 3, category="New")
+    items = client.get(f"/expenses/{U}").json()["2024"]["February"]["categories"]["New"]
+    assert [i["name"] for i in items] == ["first", "racer", "last"]

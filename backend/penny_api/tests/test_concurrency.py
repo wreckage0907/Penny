@@ -46,3 +46,4 @@ def test_concurrent_first_income_adds_for_a_month_all_count(pg_engine):
     assert codes == [200] * N
     with TestClient(create_app(pg_engine)) as client:
         assert client.get("/income/new").json() == {"2024": {"January": 1.0, "February": 100.0 * N}}
+
