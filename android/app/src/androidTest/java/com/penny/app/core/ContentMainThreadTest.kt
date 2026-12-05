@@ -34,9 +34,10 @@ class ContentMainThreadTest {
     fun questionsAreMainSafeWhenTheBodyArrivesSlowly() = runBlocking<Unit> {
         val q = """{"question":"What is the main goal of a budget?","options":["A) a","B) b","C) c","D) d"],"ans":"B","hint":"h"}"""
         slow("""{"Introduction to Personal Finance":{"question_1":$q,"question_2":$q}}""")
-        val chapter = withContext(Dispatchers.Main) {
-            McqService(base, token = { "tok" }).fetchQuestions("introduction_to_personal_finance")
-        }
+        // Built off Main: MockWebServer.url() resolves its host name (a
+        // lookup StrictMode flags on a cold emulator); only the fetch is under test.
+        val service = McqService(base, token = { "tok" })
+        val chapter = withContext(Dispatchers.Main) { service.fetchQuestions("introduction_to_personal_finance") }
         assertEquals(2, chapter.questions.size)
     }
 
