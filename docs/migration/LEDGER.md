@@ -82,7 +82,8 @@ clone); that is a separate decision if it's ever wanted.
 |---|---|---|---|
 | B1 | `/expenses` + `/income` | merged (PR #28, 479c74d) | Wire contract kept response for response; Android connects when `penny.apiUrl` is set |
 | B2 | Auth + users (sign-up/login, user profile doc, delete-user cascade) | merged (PR #29, e284de7) | JWT bearer tokens, server-side login; Android `HttpAuthService` + `HttpUserDirectory` |
-| B3+ | TransactionMeta, AllocationStore, LearnStore, profile images, MCQ, stocks | not started | Seams listed under "New seams a real backend must fill" above |
+| B3 | TransactionMeta, AllocationStore, LearnStore | in review | `/meta`, `/allocations`, `/learn/me`; Android `HttpTransactionMeta`, `HttpAllocationStore`, `HttpLearnStore` |
+| B4+ | Profile images, MCQ, stocks | not started | Seams listed under "New seams a real backend must fill" above |
 | — | Chat provider | deferred | Mocked (`FakeChatModel`) by maintainer instruction |
 
 **B1 decisions:**
@@ -133,7 +134,8 @@ clone); that is a separate decision if it's ever wanted.
   (`src/debug` network security config). Release stays HTTPS-only.
 - Connected mode keeps every other seam on the demo world's fakes (sign in
   as demo@penny.app / penny123 → username `demo`). It seeds nothing locally,
-  so TransactionMeta (day, subcategory, payment) is lost on restart until B3.
+  so TransactionMeta (day, subcategory, payment) is lost on restart until B3
+  (now ported, see below).
 
 **B2 decisions** (maintainer, 2026-12-05: JWT tokens, server-side login,
 dev reset codes logged on the server, Google/Phone "not available yet"):
@@ -242,9 +244,41 @@ dev reset codes logged on the server, Google/Phone "not available yet"):
   (`ProfileFlows` needs a username; this only happens after an interrupted
   sign-up, and login now sends them to onboarding).
 - **Not yet ported** (still fakes in connected mode): profile pictures,
-  TransactionMeta, allocations, learning progress (connected mode shows
-  the demo learning state for every account), market, chat. Firestore
-  users are not migrated.
+  market, chat. (B3 below ports TransactionMeta, allocations and learning
+  progress.) Firestore users are not migrated.
+
+**B3 decisions** (maintainer delegated, 2026-12-05: "take the best
+decision"). New behaviour throughout; the Flutter app and legacy API had
+none of it, so there is no wire contract to keep:
+- **Transaction details** (`GET /meta/{user}?year&month`, `PUT
+  /meta/{user}`): one row per (year, month, category, name), upserted, so
+  the last write wins. Keyed by name, like the legacy ledger's own
+  identity. **Kept from the fake:** deleting an expense leaves its details
+  behind (re-adding the same name in that month shows them again). The
+  Android client fetches a month once and serves every row from memory
+  (screens ask per row). A failed read shows no details, and a failed write
+  keeps the session copy. Neither throws: the expense itself is already
+  saved, so "Could not save" would be false.
+- **Allocations** (`GET`/`POST /allocations/{user}`): appended, returned in
+  recording order; kind is SIP or GOAL; amounts must be finite. A failed
+  read shows none, as the screens already treat a failed expense read.
+  Recording **throws**, and Penny AI's confirmation card now handles that:
+  it stays open with "Could not record the allocation…" and can be
+  retried. A second tap while recording does nothing (previously it could
+  record twice), and Cancel is ignored mid-record. Logic in `ChatLogic`
+  (`startRecording` / `recorded` / `recordFailed` / `cancel`), JVM-tested.
+- **Learning journey** (`GET`/`PUT /learn/me`): the whole `LearnState` as
+  JSON, keyed by account (uid), capped at 64 KiB. The rules stay in the app
+  (`LearnRules`); the server keeps the latest copy. Last save wins across
+  devices. **Connected mode no longer shows the demo journey:** a new account
+  starts at 0 coins. The client never saves over progress it hasn't
+  loaded. A change made before the journey arrives (offline at sign-in,
+  or a tap during the load) stays on screen but is not saved; the next
+  change retries the load, and the saved journey wins. A journey this app
+  can't read (for example, a newer format) is never overwritten.
+- **Deletion:** `DELETE /onboarding` and `DELETE /auth/me` remove all
+  three. Rows carry owner FKs (cascade), and writes share-lock the account
+  like B2's data routes. Years are limited to 1–9999 on these routes.
 
 ## Feature parity
 
