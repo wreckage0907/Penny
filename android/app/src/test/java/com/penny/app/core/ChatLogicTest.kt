@@ -147,3 +147,57 @@ class ChatLogicTest {
         assertEquals("Emergency Fund goal", proposal.toLabel)
     }
 }
+
+/**
+ * Backend slice B3: confirming a proposal reaches the server, so it can be
+ * in flight or fail. A double tap must not record twice, a failure keeps
+ * the card open, and Cancel cannot claim "no change" mid-record.
+ */
+class ChatProposalRecordingTest {
+    private val proposal = ChatLogic.Proposal(2150.0, "Dining out", "Emergency Fund goal")
+    private val thread = listOf(
+        ChatLogic.Message(ChatLogic.Author.PENNY, "", proposal),
+        ChatLogic.Message(ChatLogic.Author.USER, "Can I save more?"),
+    )
+
+    @Test
+    fun `confirm marks the card recording and a second tap does nothing`() {
+        val recording = ChatLogic.startRecording(thread, proposal)!!
+        assertTrue(recording[0].recording)
+        assertEquals(proposal, recording[0].proposal)
+        assertNull(ChatLogic.startRecording(recording, proposal))
+    }
+
+    @Test
+    fun `confirm on a card that is gone does nothing`() {
+        assertNull(ChatLogic.startRecording(thread.drop(1), proposal))
+    }
+
+    @Test
+    fun `recorded turns the card into the confirmation`() {
+        val done = ChatLogic.recorded(ChatLogic.startRecording(thread, proposal)!!, proposal)
+        assertEquals("Allocation recorded: ₹2,150 → Emergency Fund goal.", done[0].text)
+        assertNull(done[0].proposal)
+        assertEquals(thread[1], done[1])
+    }
+
+    @Test
+    fun `a failure keeps the card with the message, and a retry clears it`() {
+        val failed = ChatLogic.recordFailed(ChatLogic.startRecording(thread, proposal)!!, proposal)
+        assertEquals(proposal, failed[0].proposal)
+        assertEquals(ChatLogic.ALLOCATION_FAILED, failed[0].error)
+        assertTrue(!failed[0].recording)
+        val retry = ChatLogic.startRecording(failed, proposal)!!
+        assertNull(retry[0].error)
+        assertTrue(retry[0].recording)
+    }
+
+    @Test
+    fun `cancel closes the card, but not while its confirm is in flight`() {
+        val cancelled = ChatLogic.cancel(thread, proposal)
+        assertEquals("Allocation cancelled. No budget change was made.", cancelled[0].text)
+        assertNull(cancelled[0].proposal)
+        val recording = ChatLogic.startRecording(thread, proposal)!!
+        assertEquals(recording, ChatLogic.cancel(recording, proposal))
+    }
+}

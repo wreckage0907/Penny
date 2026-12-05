@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Learning-progress seam: [LearnState] behind a StateFlow so every screen
  * (Learn path, Lesson, Quiz, Results, Profile achievements) sees the same
- * journey. New behaviour (v2.1); the fake is the only implementation until
- * a backend is chosen.
+ * journey. New behaviour (v2.1); connected mode keeps each account's journey
+ * on the Penny API ([HttpLearnStore], slice B3).
  */
 interface LearnStore {
     val state: StateFlow<LearnState>

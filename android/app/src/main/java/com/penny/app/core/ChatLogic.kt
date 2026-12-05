@@ -137,7 +137,23 @@ object ChatLogic {
 
     data class Proposal(val amount: Double, val fromLabel: String, val toLabel: String)
 
-    data class Message(val author: Author, val text: String, val proposal: Proposal? = null)
+    /**
+     * [recording]: the proposal's Confirm is in flight (further taps do
+     * nothing); [error]: the last Confirm failed and the card stays open.
+     */
+    data class Message(
+        val author: Author,
+        val text: String,
+        val proposal: Proposal? = null,
+        val recording: Boolean = false,
+        val error: String? = null,
+    )
+
+    /** Backend slice B3: recording can fail now that it reaches the server. */
+    const val ALLOCATION_FAILED = "Could not record the allocation. Check your connection and try again."
+
+    fun allocationRecorded(proposal: Proposal): String =
+        "Allocation recorded: ${Inr.plain(proposal.amount)} → ${proposal.toLabel}."
 
     /** `event.content?.parts?.fold("", (p, c) => "$p ${c.text}") ?? ""` — every part gets a leading space. */
     fun partsText(parts: List<String>?): String = parts?.fold("") { previous, current -> "$previous $current" } ?: ""
@@ -159,6 +175,38 @@ object ChatLogic {
     /** A proposal always starts its own bubble (it renders as an action card). */
     fun onProposal(messages: List<Message>, proposal: Proposal): List<Message> =
         listOf(Message(Author.PENNY, "", proposal)) + messages
+
+    /**
+     * Confirm tapped: null when [proposal]'s card is gone or already
+     * recording (a double tap must not record the allocation twice),
+     * otherwise the messages with that card marked as recording.
+     */
+    fun startRecording(messages: List<Message>, proposal: Proposal): List<Message>? {
+        val i = messages.indexOfFirst { it.proposal == proposal }
+        if (i < 0 || messages[i].recording) return null
+        return messages.toMutableList().also { it[i] = it[i].copy(recording = true, error = null) }
+    }
+
+    /** The allocation was recorded: the card becomes the confirmation text. */
+    fun recorded(messages: List<Message>, proposal: Proposal): List<Message> =
+        messages.map {
+            if (it.proposal == proposal) it.copy(text = allocationRecorded(proposal), proposal = null, recording = false) else it
+        }
+
+    /**
+     * Cancel tapped: the card becomes the cancellation text, unless its
+     * Confirm is already in flight (the allocation may be recorded).
+     */
+    fun cancel(messages: List<Message>, proposal: Proposal): List<Message> =
+        messages.map {
+            if (it.proposal == proposal && !it.recording) {
+                it.copy(text = "Allocation cancelled. No budget change was made.", proposal = null, error = null)
+            } else it
+        }
+
+    /** Recording failed: the card stays, with the failure, ready to retry. */
+    fun recordFailed(messages: List<Message>, proposal: Proposal): List<Message> =
+        messages.map { if (it.proposal == proposal) it.copy(recording = false, error = ALLOCATION_FAILED) else it }
 
     /** _startNewChat: the count BEFORE inserting, like the Flutter page. */
     fun newThreadId(existing: Collection<String>): String = "Thread ${existing.size + 1}"

@@ -7,9 +7,8 @@ package com.penny.app.core
  * separate, OPTIONAL seam: the day Quick Log collects is kept here, and
  * entries without metadata render their month/category instead.
  *
- * **Needs maintainer eyes:** a real implementation needs either backend
- * columns or a local ledger; until then only the in-memory fake implements
- * it (screens degrade gracefully when it returns [TxDetail.ABSENT]).
+ * Connected mode stores it on the Penny API ([HttpTransactionMeta], backend
+ * slice B3); screens degrade gracefully when it returns [TxDetail.ABSENT].
  */
 data class TxDetail(
     val day: Int? = null,
