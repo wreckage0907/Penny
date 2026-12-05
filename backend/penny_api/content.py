@@ -24,11 +24,14 @@ still ignored. New: `GET /get-file/{unit}/titles` → `{"titles": [...]}`,
 the lesson titles the v2.1 Learn path shows (each lesson's first heading).
 """
 import json
+import logging
 import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+
+log = logging.getLogger("uvicorn.error")
 
 CONTENT_DIR = Path(__file__).parent / "content"
 # One path segment of the legacy names ("1_personal_finance", "1_3").
@@ -40,13 +43,18 @@ class Library:
     """The content files, read once at startup."""
 
     def __init__(self, root: Path = CONTENT_DIR):
+        # A bad file someone drops in is skipped and logged: it must never
+        # stop the API (auth, expenses) from starting, nor 500 a request.
         courses = root / "courses"
-        self.units: Dict[str, Dict[str, str]] = {
-            unit.name: {f.stem: f.read_text(encoding="utf-8") for f in sorted(unit.glob("*.md"))}
-            for unit in sorted(courses.iterdir()) if unit.is_dir() and SEGMENT.match(unit.name)
-        } if courses.is_dir() else {}
-        path = root / "questions.json"
-        self.chapters: Dict[str, dict] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        self.units: Dict[str, Dict[str, str]] = {}
+        if courses.is_dir():
+            for unit in sorted(courses.iterdir()):
+                if unit.is_dir() and SEGMENT.match(unit.name):
+                    self.units[unit.name] = {
+                        f.stem: text for f in sorted(unit.glob("*.md"))
+                        if SEGMENT.match(f.stem) and (text := _read(f)) is not None
+                    }
+        self.chapters: Dict[str, dict] = _chapters(root / "questions.json")
 
     def lesson(self, unit: str, name: str) -> Optional[str]:
         return self.units.get(unit, {}).get(name)
@@ -59,9 +67,47 @@ class Library:
         prefix = unit.split("_")[0]
         numbered = sorted(
             (int(name[len(prefix) + 1:]), text) for name, text in lessons.items()
-            if name.startswith(f"{prefix}_") and name[len(prefix) + 1:].isdigit()
+            if name.startswith(f"{prefix}_") and _ascii_digits(name[len(prefix) + 1:])
         )
         return [_title(text, f"Lesson {n}") for n, text in numbered]
+
+
+def _ascii_digits(text: str) -> bool:
+    # "²".isdigit() is true and int() refuses it.
+    return text.isascii() and text.isdigit()
+
+
+def _read(path: Path) -> Optional[str]:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        log.warning("content: skipped unreadable lesson %s (%s)", path, e)
+        return None
+
+
+def _question_ok(q) -> bool:
+    return (isinstance(q, dict) and set(q) == {"question", "options", "ans", "hint"}
+            and all(isinstance(q[k], str) for k in ("question", "ans", "hint"))
+            and isinstance(q["options"], list) and all(isinstance(o, str) for o in q["options"]))
+
+
+def _chapters(path: Path) -> Dict[str, dict]:
+    """The question bank, keeping only well-formed chapters."""
+    if not path.exists():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        log.warning("content: skipped unreadable question bank %s (%s)", path, e)
+        return {}
+    chapters = {}
+    for slug, entry in (raw.items() if isinstance(raw, dict) else ()):
+        if (isinstance(entry, dict) and isinstance(entry.get("display"), str)
+                and isinstance(entry.get("questions"), list) and all(map(_question_ok, entry["questions"]))):
+            chapters[slug] = entry
+        else:
+            log.warning("content: skipped malformed chapter %r in %s", slug, path)
+    return chapters
 
 
 def _title(markdown: str, fallback: str) -> str:

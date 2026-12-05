@@ -443,6 +443,13 @@ for now and mcq question and start that migration"). Replaces the legacy
   the shared `send`. Pinned by the instrumented `ContentMainThreadTest`
   (throttled body on `Dispatchers.Main`), which threw
   `NetworkOnMainThreadException` with the old service.
+- **Review fixes (PR #34, OpenCode round 1, two Lows):**
+  - A lesson file that isn't UTF-8, a malformed question bank or chapter,
+    or a lesson named with non-ASCII digits ("4_²") is skipped and logged
+    at startup. Before, it stopped the whole API from starting, or made
+    `/titles` 500.
+  - `McqService` rethrows cancellation (a left quiz screen) instead of
+    reporting it as "Failed to load questions".
 - **Live (emulator → uvicorn → Postgres):** Learn showed the three units and
   every unit's titles from the API, lesson 2 opened with its text from
   `/get-file/1_personal_finance/1_2`, and the Boss Quiz loaded

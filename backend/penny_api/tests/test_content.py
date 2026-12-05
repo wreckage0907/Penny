@@ -141,3 +141,29 @@ def test_an_empty_library_serves_nothing(tmp_path, engine, clock):
 
 def test_the_question_bank_is_valid_json_on_disk():
     json.loads((content.CONTENT_DIR / "questions.json").read_text(encoding="utf-8"))
+
+
+def test_a_bad_file_dropped_in_is_skipped_never_a_crash_or_a_500(tmp_path):
+    """OC review (PR #34, Low): a non-UTF-8 lesson or a malformed bank used
+    to stop the whole API from starting; a "4_²" lesson made /titles 500."""
+    unit = tmp_path / "courses" / "4_investing"
+    unit.mkdir(parents=True)
+    (unit / "4_1.md").write_text("# Lesson 1: Fine\n", encoding="utf-8")
+    (unit / "4_2.md").write_bytes(b"# Lesson 2: caf\xe9\n")  # latin-1, not UTF-8
+    (unit / "4_².md").write_text("# Lesson 3: Superscript\n", encoding="utf-8")
+    good = {"question": "q", "options": ["A) a"], "ans": "A", "hint": "h"}
+    (tmp_path / "questions.json").write_text(json.dumps({
+        "ok": {"display": "Ok", "questions": [good]},
+        "no_display": {"questions": [good]},
+        "bad_question": {"display": "Bad", "questions": [{"question": "q"}]},
+        "not_a_list": {"display": "X", "questions": "nope"},
+    }), encoding="utf-8")
+    library = content.Library(tmp_path)
+    assert library.titles("4_investing") == ["Fine"]
+    assert library.lesson("4_investing", "4_2") is None
+    assert list(library.chapters) == ["ok"]
+
+    (tmp_path / "questions.json").write_text("{not json", encoding="utf-8")
+    assert content.Library(tmp_path).chapters == {}
+    (tmp_path / "questions.json").write_text("[]", encoding="utf-8")
+    assert content.Library(tmp_path).chapters == {}

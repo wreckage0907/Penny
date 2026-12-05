@@ -1,5 +1,6 @@
 package com.penny.app.core
 
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
@@ -33,6 +34,9 @@ class McqService(
             val reply = client.send(request)
             return interpret(reply.code, reply.body)
         } catch (e: McqApiException) {
+            throw e
+        } catch (e: CancellationException) {
+            // A left screen cancels the fetch; that is not a load failure.
             throw e
         } catch (e: Exception) {
             throw McqApiException("Failed to load questions: ${dartRender(e)}")
