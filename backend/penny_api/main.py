@@ -33,7 +33,7 @@ from .db import Database, make_engine
 from .ledger import build_router
 from .models import OWNER_FKS, Base
 from .security import Tokens
-from . import chat, content, pictures, user_state
+from . import chat, content, pictures, stocks, user_state
 
 log = logging.getLogger("uvicorn.error")
 
@@ -46,6 +46,7 @@ def create_app(
     chat_transport: Optional[chat.Transport] = None,
     chat_model: str = "",
     content_library: Optional[content.Library] = None,
+    market_transport: Optional[stocks.Transport] = None,
 ) -> FastAPI:
     database = Database(engine or make_engine())
     secret = jwt_secret or os.getenv("PENNY_JWT_SECRET", "")
@@ -69,6 +70,10 @@ def create_app(
     app.include_router(pictures.build_router(database.session, require_owner, secret, clock))
     # B6: course lessons and practice questions, read-only files shipped with the API.
     app.include_router(content.build_router(current_user, content_library))
+    # B7: market data from Yahoo Finance. PENNY_MARKET_DATA=off = /stocks answers 503.
+    if market_transport is None:
+        market_transport = stocks.transport_from_env()
+    app.include_router(stocks.build_router(current_user, market_transport, clock))
     # B4: Penny AI. GEMINI_API_KEY unset = /chat answers 503 chat-unavailable.
     if chat_transport is None:
         chat_transport, env_model = chat.transport_from_env()
