@@ -47,3 +47,6 @@ plan_*
 
 # Lavish review artifacts / artboards
 .lavish/
+# Python virtualenvs (backend/penny_api/.venv)
+.venv/
+__pycache__/
