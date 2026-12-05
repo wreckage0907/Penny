@@ -10,6 +10,8 @@ from fastapi.testclient import TestClient
 
 from penny_api.main import create_app
 
+from .conftest import SECRET, register
+
 U = "demo"
 
 
@@ -48,10 +50,13 @@ def detail_400(response, reason):
 
 # --- GET /expenses ---------------------------------------------------------
 
-def test_no_documents_yet_is_an_empty_object(client):
+def test_a_freshly_onboarded_user_has_an_empty_expenses_document_and_no_finances(client):
+    # Onboarding created an empty expenses document (as the legacy router
+    # did), so filters echo back; no finances document exists yet.
     assert client.get(f"/expenses/{U}").text == "{}"
+    assert client.get(f"/expenses/{U}", params={"year": 2024, "month": "May"}).text == '{"2024":{"May":{}}}'
     assert client.get(f"/income/{U}").text == "{}"
-    assert client.get(f"/expenses/{U}", params={"year": 2024, "month": "May"}).text == "{}"
+    assert client.get(f"/income/{U}", params={"year": 2024, "month": "May"}).text == "{}"
 
 
 def test_expenses_nest_in_insertion_order_with_float_amounts_as_compact_utf8(client):
@@ -86,10 +91,11 @@ def test_year_and_month_filters_follow_python_truthiness(client):
     assert get(year=2024, month="") == feb
 
 
-def test_expenses_are_per_user(client):
-    add(client, "Chai", 20, user="alice")
-    assert client.get("/expenses/bob").json() == {}
-    assert client.get("/expenses/alice").json() != {}
+def test_expenses_are_per_user(make_client):
+    alice, bob = make_client("alice"), make_client("bob")
+    add(alice, "Chai", 20, user="alice")
+    assert bob.get("/expenses/bob").json() == {}
+    assert alice.get("/expenses/alice").json() != {}
 
 
 def test_missing_body_fields_are_422(client):
@@ -139,8 +145,10 @@ def test_put_income_with_a_json_body_is_422_like_the_flutter_client_hit(client):
 
 # --- PUT /expenses ----------------------------------------------------------
 
-def test_update_errors_walk_document_year_month_then_expense(client):
-    detail_400(update(client, ("a", 1, "Food"), ("b", 2, "Food")), "Expense document not found.")
+def test_update_errors_walk_year_month_then_expense(client):
+    # Onboarding creates the expenses document (the legacy router did too),
+    # so for a signed-in owner the walk starts at the year.
+    detail_400(update(client, ("a", 1, "Food"), ("b", 2, "Food")), "Year not found.")
     add(client, "Chai", 20)
     detail_400(update(client, ("a", 1, "Food"), ("b", 2, "Food"), year=2023), "Year not found.")
     detail_400(update(client, ("a", 1, "Food"), ("b", 2, "Food"), month="May"), "Month not found.")
@@ -215,8 +223,8 @@ def test_delete_cascades_empty_keys_but_the_document_survives(client):
     detail_400(delete(client, "Food", "Bus", month="March"), "Year not found.")
 
 
-def test_delete_errors_walk_document_year_month_category(client):
-    detail_400(delete(client, "Food", "x"), "Expense document not found.")
+def test_delete_errors_walk_year_month_category(client):
+    detail_400(delete(client, "Food", "x"), "Year not found.")
     add(client, "Chai", 20)
     detail_400(delete(client, "Food", "x", year=2023), "Year not found.")
     detail_400(delete(client, "Food", "x", month="May"), "Month not found.")
@@ -232,10 +240,13 @@ def test_delete_missing_query_params_is_422(client):
 # --- persistence --------------------------------------------------------------
 
 def test_data_outlives_the_app_instance(engine):
-    with TestClient(create_app(engine)) as first:
+    with TestClient(create_app(engine, SECRET)) as first:
+        token = register(first, U)
+        first.headers["Authorization"] = f"Bearer {token}"
         add(first, "Chai", 20)
         income(first, 85000)
-    with TestClient(create_app(engine)) as second:
+    with TestClient(create_app(engine, SECRET)) as second:
+        second.headers["Authorization"] = f"Bearer {token}"
         assert second.get(f"/expenses/{U}").json() != {}
         assert second.get(f"/income/{U}").json() == {"2024": {"February": 85000.0}}
 

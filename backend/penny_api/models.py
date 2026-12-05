@@ -22,7 +22,9 @@ Amounts are DOUBLE PRECISION, not NUMERIC: the contract serialises them as
 JSON floats (85000.0), and PUT /expenses matches stored amounts with float
 equality, exactly like the Python float it replaces.
 """
-from sqlalchemy import BigInteger, Float, Integer, String, UniqueConstraint
+from typing import Optional
+
+from sqlalchemy import BigInteger, Boolean, Float, Integer, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 EXPENSES_DOC = "expenses"
@@ -71,3 +73,47 @@ class IncomeRow(Base):
     year: Mapped[int] = mapped_column(BigId)
     month: Mapped[str] = mapped_column(String)
     amount: Mapped[float] = mapped_column(Float(precision=53))
+
+
+# --- B2: accounts -----------------------------------------------------------
+# Replaces Firebase Auth (accounts, custom claims) and the Firestore
+# `{username}/user` document. A user picks a username at onboarding; until
+# then `username` is NULL. Claims = {username, fullName} as the Flutter app
+# read them from Firebase custom claims.
+
+
+class UserRow(Base):
+    __tablename__ = "users"
+
+    uid: Mapped[str] = mapped_column(String, primary_key=True)
+    email: Mapped[str] = mapped_column(String, unique=True)  # lower-cased
+    display_email: Mapped[str] = mapped_column(String)  # as typed at sign-up
+    password_hash: Mapped[str] = mapped_column(String)
+    # Bumped on password change/reset and deletion: older JWTs stop working.
+    token_version: Mapped[int] = mapped_column(Integer, default=0)
+    username: Mapped[Optional[str]] = mapped_column(String, unique=True, nullable=True)
+    full_name: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+
+
+class ProfileRow(Base):
+    """The legacy `{username}/user` document: {"user": {firstName, …, coins}}."""
+    __tablename__ = "profiles"
+
+    username: Mapped[str] = mapped_column(String, primary_key=True)
+    first_name: Mapped[str] = mapped_column(String)
+    last_name: Mapped[str] = mapped_column(String)
+    email: Mapped[str] = mapped_column(String)
+    phone: Mapped[str] = mapped_column(String)
+    coins: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ResetCodeRow(Base):
+    __tablename__ = "reset_codes"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
+    uid: Mapped[str] = mapped_column(String, index=True)
+    code_hash: Mapped[str] = mapped_column(String)
+    expires_at: Mapped[float] = mapped_column(Float(precision=53))
+    superseded: Mapped[bool] = mapped_column(Boolean, default=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)  # wrong codes tried

@@ -142,8 +142,9 @@ def _require_month(db: Session, user_id: str, year: int, month: str) -> None:
         raise _not_found("Month not found.")
 
 
-def build_router(session_dependency) -> APIRouter:
-    router = APIRouter()
+def build_router(session_dependency, owner_dependency) -> APIRouter:
+    """`owner_dependency` (B2) admits only the bearer of {user_id}'s token."""
+    router = APIRouter(dependencies=[Depends(owner_dependency)])
     db_dep = Depends(session_dependency)
 
     @router.post("/expenses/{user_id}")

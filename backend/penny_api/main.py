@@ -2,14 +2,20 @@
 
 Run locally (from `backend/`):
     docker compose -f penny_api/docker-compose.yml up -d
-    uvicorn penny_api.main:app --port 8000
+    PENNY_JWT_SECRET=… uvicorn penny_api.main:create_app --factory --port 8000
 
-Slice 1 serves `/expenses` and `/income` only. The legacy Firebase app keeps
-serving everything else until later slices port it.
+Slice B1 serves `/expenses` and `/income`; B2 adds accounts (`/auth/*`),
+the onboarding profile and custom claims, and requires the owner's token on
+B1's routes. The legacy Firebase app keeps serving everything else.
+
+`PENNY_JWT_SECRET` (32+ characters) signs the tokens; the app refuses to
+start without it.
 """
 import math
+import os
+import time
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Callable, Optional
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
@@ -17,13 +23,22 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.engine import Engine
 
+from .accounts import build_accounts, log_reset_code
 from .db import Database, make_engine
 from .ledger import build_router
 from .models import Base
+from .security import Tokens
 
 
-def create_app(engine: Optional[Engine] = None) -> FastAPI:
+def create_app(
+    engine: Optional[Engine] = None,
+    jwt_secret: Optional[str] = None,
+    clock: Callable[[], float] = time.time,
+    send_reset_code: Callable[[str, str], None] = log_reset_code,
+) -> FastAPI:
     database = Database(engine or make_engine())
+    secret = jwt_secret or os.getenv("PENNY_JWT_SECRET", "")
+    tokens = Tokens(secret, clock)  # raises on a missing/short secret
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -33,7 +48,9 @@ def create_app(engine: Optional[Engine] = None) -> FastAPI:
         yield
 
     app = FastAPI(title="Penny API", lifespan=lifespan)
-    app.include_router(build_router(database.session))
+    accounts, _, require_owner = build_accounts(database.session, tokens, clock, send_reset_code)
+    app.include_router(accounts)
+    app.include_router(build_router(database.session, require_owner))
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError):
@@ -52,6 +69,3 @@ def create_app(engine: Optional[Engine] = None) -> FastAPI:
         return {"status": "ok"}
 
     return app
-
-
-app = create_app()
