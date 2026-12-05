@@ -27,6 +27,7 @@ import com.penny.app.core.HttpUserDirectory
 import com.penny.app.core.HttpAuthService
 import com.penny.app.core.HttpAllocationStore
 import com.penny.app.core.HttpChatModel
+import com.penny.app.core.HttpProfileImages
 import com.penny.app.core.HttpLearnStore
 import com.penny.app.core.HttpTransactionMeta
 import kotlinx.coroutines.CoroutineScope
@@ -99,22 +100,26 @@ class PennyServices(
             apiUrl: String,
             sessions: () -> SessionStore = { InMemorySessionStore() },
             today: LocalDate = LocalDate.now(),
+            readImage: suspend (String) -> ByteArray = HttpProfileImages::readFile,
         ): PennyServices =
-            if (apiUrl.isBlank()) fakes(today = today) else connected(apiUrl, sessions(), today)
+            if (apiUrl.isBlank()) fakes(today = today) else connected(apiUrl, sessions(), today, readImage)
 
         /**
          * Connected to the Postgres-backed Penny API (backend/penny_api):
          * B1 expenses + income through the 002 [ExpenseService]; B2 real
          * accounts ([HttpAuthService], session kept in [sessions]) and the
          * onboarding profile ([HttpUserDirectory]); B3 transaction details,
-         * allocations and the learning journey; B4 Penny AI ([HttpChatModel]).
-         * Every call carries the signed-in user's token. Still fakes:
-         * profile pictures, market. Nothing is seeded.
+         * allocations and the learning journey; B4 Penny AI ([HttpChatModel]);
+         * B5 profile pictures ([HttpProfileImages]; [readImage] turns a picked
+         * image into the bytes to upload). Every call carries the signed-in
+         * user's token. Still fakes: course content, MCQ, market. Nothing is
+         * seeded.
          */
         fun connected(
             apiUrl: String,
             sessions: SessionStore = InMemorySessionStore(),
             today: LocalDate = LocalDate.now(),
+            readImage: suspend (String) -> ByteArray = HttpProfileImages::readFile,
         ): PennyServices {
             val base = apiUrl.trim().trimEnd('/')
             // Fail at startup on a bad URL instead of an empty app later.
@@ -133,6 +138,7 @@ class PennyServices(
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             return PennyServices(
                 auth, HttpUserDirectory(base, auth::token, client),
+                profileImages = HttpProfileImages(base, auth::token, readImage, client),
                 expenses = expenses,
                 meta = HttpTransactionMeta(base, auth::token, client),
                 allocations = HttpAllocationStore(base, auth::token, client),
@@ -187,6 +193,7 @@ object AppGraph {
         instance ?: synchronized(this) {
             instance ?: PennyServices.forApiUrl(
                 BuildConfig.PENNY_API_URL, sessions = { FileSessionStore(context) },
+                readImage = AvatarImages.reader(context.applicationContext),
             ).also { instance = it }
         }
 }

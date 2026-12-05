@@ -154,4 +154,34 @@ class ProfileE2eTest {
         compose.onNodeWithTag("tools-stocks").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("stock-page") }
     }
+
+    /** Backend slice B5: a photo the server didn't take keeps the form open with the reason. */
+    @Test
+    fun aPhotoThatFailsToSaveKeepsTheFormAndSaysSo() {
+        val defaults = PennyServices.fakes(signedIn = true, pickImage = { "content://picked/1" })
+        val refusing = object : com.penny.app.core.ProfileImages {
+            override suspend fun imageUrl(username: String): String? = null
+            override suspend fun upload(username: String, localImage: String): Boolean = throw java.io.IOException("offline")
+            override suspend fun delete(username: String): Boolean = false
+        }
+        val services = PennyServices(
+            auth = defaults.auth, users = defaults.users, prefs = defaults.prefs, profileImages = refusing,
+            expenses = defaults.expenses, meta = defaults.meta, allocations = defaults.allocations,
+            learn = defaults.learn, pickImage = defaults.pickImage,
+        )
+        compose.setContent { PennyApp(services) }
+        compose.onNodeWithTag("nav-profile").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("profile-edit") }
+        compose.onNodeWithTag("profile-edit").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextExists("Demo User") }
+        compose.onNodeWithTag("edit-picture").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("edit-avatar-image") }
+
+        compose.onNodeWithTag("edit-save").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("edit-save-error") }
+        assertTrue(compose.onAllNodesWithTextExists("Your details were saved, but the photo was not. Try saving again."))
+        // Still on the form, still unsaved, ready to retry.
+        compose.onNodeWithTag("edit-page").assertExists()
+        assertTrue(compose.onAllNodesWithTextExists("Unsaved changes"))
+    }
 }

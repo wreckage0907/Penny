@@ -102,7 +102,8 @@ class HttpUserDirectory(
     /** Not needed: the server resolves emails at login ([ServerSideLogin]). */
     override suspend fun usernameForEmail(email: String): String? = null
 
-    private companion object {
+    internal companion object {
+        /** The server's rule (accounts.py `USERNAME`). */
         val USERNAME = Regex("^[A-Za-z0-9_.-]{1,40}$")
     }
 }

@@ -89,4 +89,58 @@ object ProfileExtras {
     /** RFC-4180-ish: quote when a comma, quote or newline appears. */
     internal fun escape(field: String): String =
         if (field.any { it == ',' || it == '"' || it == '\n' }) "\"${field.replace("\"", "\"\"")}\"" else field
+
+    // ── B5: saving Edit Profile, failures included ───────────────────────────
+
+    /** The result of "Save Changes". */
+    sealed interface SaveOutcome {
+        data object Saved : SaveOutcome
+        /** Stay on the form (still dirty) and show [message]; Save can be retried. */
+        data class Failed(val message: String) : SaveOutcome
+    }
+
+    const val DETAILS_NOT_SAVED = "Could not save your changes. Check your connection and try again."
+    const val PHOTO_NOT_SAVED = "Your details were saved, but the photo was not. Try saving again."
+
+    /**
+     * "Save Changes" on the v2.1 form: the profile, then the claims' full
+     * name (best effort, as before), the local name, and the staged photo.
+     * Backend slice B5: a failure no longer escapes into the screen (an
+     * exception used to crash it) or passes for success (a refused update
+     * used to show "Saved"); it is a [SaveOutcome.Failed]. Cancellation
+     * still propagates.
+     */
+    suspend fun save(
+        auth: AuthService,
+        directory: UserDirectory,
+        prefs: UserPrefs,
+        images: ProfileImages,
+        username: String,
+        draft: ProfileDraft,
+    ): SaveOutcome {
+        val name = draft.fullName.trim()
+        val first = name.substringBefore(' ')
+        val last = name.substringAfter(' ', "")
+        val details = attempt { directory.updateUser(username, first, last, draft.email.trim(), draft.phone.trim()) }
+        if (!details) return SaveOutcome.Failed(DETAILS_NOT_SAVED)
+        val uid = (auth.state.value as? AuthState.SignedIn)?.user?.uid
+        if (uid != null) attempt { directory.updateCustomClaims(uid, username, name) }
+        prefs.saveFullName(name)
+        val photo = when (val stage = draft.photo) {
+            is PhotoStage.Replaced -> attempt { images.upload(username, stage.url) }
+            PhotoStage.Removed -> attempt { images.delete(username) }
+            PhotoStage.Unchanged -> true
+        }
+        return if (photo) SaveOutcome.Saved else SaveOutcome.Failed(PHOTO_NOT_SAVED)
+    }
+
+    /** [call]'s answer, or false when it throws (cancellation excepted). */
+    private suspend fun attempt(call: suspend () -> Boolean): Boolean =
+        try {
+            call()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
 }
