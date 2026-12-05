@@ -7,8 +7,12 @@ package com.penny.app.core
  *  - `expenses` drops `month` when `year` is null (:133-138).
  *  - `income` with no filters keeps a trailing '?' (:91, Dart
  *    `Uri.replace(queryParameters: {})` with an empty map).
- *  - update/delete queries are raw interpolation (:114, :156); encoding and
- *    '&' splitting happen at parse time, exactly like Dart `Uri.parse`.
+ *  - the update query is raw interpolation (:114); encoding and '&'
+ *    splitting happen at parse time, exactly like Dart `Uri.parse`.
+ *  - the delete query was raw too (:156), but is now ENCODED (backend
+ *    slice 1, explicit LEDGER decision): v2.1 category names contain '&'
+ *    ("Food & Dining"), which split the raw query, so every delete — and
+ *    every edit, which deletes then re-adds — failed against a real backend.
  */
 object ExpenseUrls {
 
@@ -68,5 +72,8 @@ object ExpenseUrls {
         category: String,
         name: String,
     ): String =
-        "$baseUrl/expenses/$userId?year=$year&month=$month&category=$category&name=$name"
+        "$baseUrl/expenses/$userId?year=$year" +
+            "&month=${encodeQueryComponent(month)}" +
+            "&category=${encodeQueryComponent(category)}" +
+            "&name=${encodeQueryComponent(name)}"
 }

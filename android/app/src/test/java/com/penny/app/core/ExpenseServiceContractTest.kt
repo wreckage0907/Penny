@@ -138,15 +138,21 @@ class ExpenseServiceContractTest {
     }
 
     @Test
-    fun `deleteExpense interpolates raw so ampersands inject query params`() = runBlocking<Unit> {
+    fun `deleteExpense encodes its query so ampersands stay inside the values`() = runBlocking<Unit> {
+        // Backend slice 1 decision (LEDGER): the Dart client interpolated raw
+        // and an '&' in a v2.1 category ("Food & Dining") split the query.
         server.enqueue(ok())
-        service.deleteExpense(2026, "November", "Food", "a&b=c")
+        service.deleteExpense(2026, "November", "Food & Dining", "a&b=c")
         val req = server.takeRequest()
         assertEquals("DELETE", req.method)
-        assertEquals("/expenses/alice?year=2026&month=November&category=Food&name=a&b=c", req.path)
-        // Server-side view: name truncated at the injected '&', exactly as Dart.
-        assertEquals("a", req.requestUrl!!.queryParameter("name"))
-        assertEquals("c", req.requestUrl!!.queryParameter("b"))
+        assertEquals(
+            "/expenses/alice?year=2026&month=November&category=Food+%26+Dining&name=a%26b%3Dc",
+            req.path,
+        )
+        // Server-side view: the values arrive whole.
+        assertEquals("Food & Dining", req.requestUrl!!.queryParameter("category"))
+        assertEquals("a&b=c", req.requestUrl!!.queryParameter("name"))
+        assertNull(req.requestUrl!!.queryParameter("b"))
         assertNull(req.getHeader("Content-Type"))
     }
 
@@ -351,13 +357,12 @@ class ExpenseServiceContractTest {
     }
 
     @Test
-    fun `deleteExpense hash truncates the query at parse time, like Dart`() = runBlocking<Unit> {
+    fun `deleteExpense keeps a hash inside the name instead of truncating the query`() = runBlocking<Unit> {
         server.enqueue(ok())
         service.deleteExpense(2026, "November", "Food", "Cola #1")
-        assertEquals(
-            "/expenses/alice?year=2026&month=November&category=Food&name=Cola%20",
-            server.takeRequest().path,
-        )
+        val req = server.takeRequest()
+        assertEquals("/expenses/alice?year=2026&month=November&category=Food&name=Cola+%231", req.path)
+        assertEquals("Cola #1", req.requestUrl!!.queryParameter("name"))
     }
 
     @Test
@@ -395,14 +400,12 @@ class ExpenseServiceContractTest {
     }
 
     @Test
-    fun `deleteExpense spaces are percent-encoded at parse time, like Dart Uri parse`() = runBlocking<Unit> {
-        // Verified against Dart 3.14: Uri.parse keeps raw spaces in the query
-        // and emits %20 on the wire; OkHttp HttpUrl.parse does the same.
+    fun `deleteExpense spaces are form-encoded and decode back to spaces`() = runBlocking<Unit> {
         server.enqueue(ok())
         service.deleteExpense(2026, "November", "Fast Food", "Cola Zero")
         val req = server.takeRequest()
         assertEquals(
-            "/expenses/alice?year=2026&month=November&category=Fast%20Food&name=Cola%20Zero",
+            "/expenses/alice?year=2026&month=November&category=Fast+Food&name=Cola+Zero",
             req.path,
         )
         assertEquals("Cola Zero", req.requestUrl!!.queryParameter("name"))
