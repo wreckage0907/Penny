@@ -17,7 +17,18 @@ import kotlinx.coroutines.flow.flow
  */
 interface ChatModel {
     fun reply(question: String, context: AiContext): Flow<ChatEvent>
+
+    /**
+     * Backend slice B4: [history] is the thread so far, oldest first
+     * ([ChatLogic.historyFor]). Models that answer each question on its own
+     * (the fake) ignore it.
+     */
+    fun reply(question: String, context: AiContext, history: List<ChatTurn>): Flow<ChatEvent> =
+        reply(question, context)
 }
+
+/** One earlier turn of a thread, as the model sees it. */
+data class ChatTurn(val fromUser: Boolean, val text: String)
 
 /** A bot turn: streamed text, or a confirm-before-acting proposal. */
 sealed interface ChatEvent {
@@ -161,6 +172,26 @@ object ChatLogic {
 
     /** Sending: the user's message is prepended (the list is newest-first). */
     fun send(messages: List<Message>, text: String): List<Message> = listOf(Message(Author.USER, text)) + messages
+
+    /** The most turns of a thread a reply is grounded in (B4). */
+    const val HISTORY_TURNS = 10
+
+    /** The longest text one turn may carry: the Penny API's limit. */
+    const val TURN_MAX_CHARS = 4000
+
+    /**
+     * The thread so far as model turns, oldest first, for the reply to
+     * [messages] (newest first, the question not yet added): the last
+     * [HISTORY_TURNS] messages that have text. Action cards still open carry
+     * no text; a decided card's outcome ("Allocation recorded…") does.
+     */
+    fun historyFor(messages: List<Message>): List<ChatTurn> =
+        messages.asSequence()
+            .filter { it.proposal == null && it.text.isNotBlank() }
+            .take(HISTORY_TURNS)
+            .map { ChatTurn(it.author == Author.USER, it.text.trim().take(TURN_MAX_CHARS)) }
+            .toList()
+            .asReversed()
 
     /** One streamed text event: append to the newest Penny message, else prepend one. */
     fun onTextEvent(messages: List<Message>, parts: List<String>?): List<Message> {

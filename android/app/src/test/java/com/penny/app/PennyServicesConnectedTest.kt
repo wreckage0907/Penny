@@ -8,6 +8,8 @@ import com.penny.app.core.FakeAuthService
 import com.penny.app.core.FakeExpenseBackend
 import com.penny.app.core.HttpAuthService
 import com.penny.app.core.HttpAllocationStore
+import com.penny.app.core.HttpChatModel
+import com.penny.app.core.FakeChatModel
 import com.penny.app.core.HttpLearnStore
 import com.penny.app.core.HttpTransactionMeta
 import com.penny.app.core.HttpUserDirectory
@@ -30,7 +32,7 @@ import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
 
-/** `penny.apiUrl` decides between the demo fakes and the Penny API (B1–B3). */
+/** `penny.apiUrl` decides between the demo fakes and the Penny API (B1–B4). */
 class PennyServicesConnectedTest {
     private lateinit var server: MockWebServer
     private val today = LocalDate.of(2026, 11, 20)
@@ -54,6 +56,7 @@ class PennyServicesConnectedTest {
         val api = services.expenses("demo")
         assertTrue(api is FakeExpenseBackend)
         assertTrue(services.auth is FakeAuthService)
+        assertTrue(services.chat is FakeChatModel)
         assertTrue(api.getExpenses(2026, month).toString().contains("BigBasket Monthly"))
         assertEquals(1, services.allocations.forMonth("demo", 2026, month).size)
         assertEquals(0, server.requestCount)
@@ -106,6 +109,7 @@ class PennyServicesConnectedTest {
         assertTrue(services.meta is HttpTransactionMeta)
         assertTrue(services.allocations is HttpAllocationStore)
         assertTrue(services.learn is HttpLearnStore)
+        assertTrue(services.chat is HttpChatModel)
         // Loaded for the signed-in account, never the demo journey.
         val deadline = System.currentTimeMillis() + 5_000
         while (services.learn.state.value.coins != 315 && System.currentTimeMillis() < deadline) Thread.sleep(10)

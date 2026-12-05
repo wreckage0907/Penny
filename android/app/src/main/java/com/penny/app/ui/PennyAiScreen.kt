@@ -143,11 +143,12 @@ fun PennyAiScreen(services: PennyServices, navigate: (String) -> Unit) {
         val ctx = context ?: return
         input = ""
         failed = false
+        val earlier = ChatLogic.historyFor(history[current] ?: emptyList())
         history[current] = ChatLogic.send(history[current] ?: emptyList(), question)
         pending = true
         scope.launch {
             try {
-                services.chat.reply(question, ctx).collect { event ->
+                services.chat.reply(question, ctx, earlier).collect { event ->
                     val base = history[current] ?: emptyList()
                     history[current] = when (event) {
                         is ChatEvent.Text -> ChatLogic.onTextEvent(base, event.parts)
