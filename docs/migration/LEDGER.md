@@ -209,7 +209,10 @@ dev reset codes logged on the server, Google/Phone "not available yet"):
   (`PRAGMA foreign_keys`). "." and ".." are never usernames, and onboarding
   checks the rule before asking the server. The mid-request deletion tests
   are deterministic: they hold the row lock and delete while the request
-  waits.
+  waits. Round 3 (GREEN, Lows taken): reads take no account lock (a slow
+  download must not block a deletion), onboarding and the claims setters
+  lock the account like every other mutation, and SQLite FK failures map
+  to 401 as on Postgres.
 - **Deferred to the maintainer:** rate limiting on the auth endpoints
   (before any public deployment), and requiring the password server-side
   for `DELETE /auth/me` (today any valid token can delete the account; the

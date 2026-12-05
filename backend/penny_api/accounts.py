@@ -18,7 +18,7 @@ import secrets
 import uuid
 from typing import Callable, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from sqlalchemy import delete, select
@@ -146,14 +146,19 @@ def build_accounts(
 
     me_dep = Depends(current_user)
 
-    def require_owner(user_id: str, user: UserRow = me_dep, db: Session = db_dep) -> UserRow:
+    def require_owner(
+        user_id: str, request: Request, user: UserRow = me_dep, db: Session = db_dep,
+    ) -> UserRow:
         """For /{user_id} routes: the path must be the caller's own username.
-        The account row stays share-locked for the request, so data writes
+        Writes keep the account row share-locked for the request, so they
         and account deletion serialize (row first, then its data rows, in
-        every path): a write never races a deletion into a 500."""
+        every path): a write never races a deletion into a 500. Reads take
+        no lock: a slow download must not hold up a deletion or password
+        change."""
         if user.username is None or user.username != user_id:
             raise _fail(403, "forbidden")
-        lock_current(db, user, shared=True)
+        if request.method != "GET":
+            lock_current(db, user, shared=True)
         return user
 
     def lock_current(db: Session, user: UserRow, shared: bool = False) -> None:
@@ -326,6 +331,7 @@ def build_accounts(
     def create_profile(username: str, body: Profile, user: UserRow = me_dep, db: Session = db_dep):
         if not USERNAME.match(username):
             raise _fail(400, "invalid-username")
+        lock_current(db, user)
         if user.username is not None and user.username != username:
             raise _fail(409, "account-has-username")
         owner = db.scalars(select(UserRow).filter_by(username=username)).first()
@@ -380,6 +386,7 @@ def build_accounts(
             raise _fail(403, "forbidden")
 
     def set_claims(user: UserRow, username: str, full_name: str, db: Session) -> None:
+        lock_current(db, user)
         # The username is bound at onboarding; claims cannot point elsewhere.
         if user.username != username:
             raise _fail(409, "username-mismatch")
@@ -401,6 +408,7 @@ def build_accounts(
     @router.delete("/delete-custom-claims/{uid}")
     def delete_custom_claims(uid: str, user: UserRow = me_dep, db: Session = db_dep):
         own_uid(uid, user)
+        lock_current(db, user)
         # The username stays bound (it is ownership of /{username} data, not
         # just a claim); only the display claim goes.
         user.full_name = None

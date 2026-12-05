@@ -75,7 +75,9 @@ def create_app(
         # deleted finds it gone at commit: answer like a revoked token.
         # Anything else is a real bug: 500, as before.
         constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
-        if constraint in OWNER_FKS:
+        # SQLite names no constraint; there every FK is an owner FK.
+        sqlite_fk = constraint is None and "FOREIGN KEY constraint failed" in str(exc.orig)
+        if constraint in OWNER_FKS or sqlite_fk:
             log.warning("write for a deleted account refused (%s): %s", constraint, exc.orig)
             return JSONResponse(
                 status_code=401, content={"detail": "invalid-token"},

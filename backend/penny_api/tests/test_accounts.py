@@ -374,3 +374,16 @@ def test_data_rows_need_a_live_account_on_every_backend(engine, app):
                           amount=1.0, year_seq=1, month_seq=1, category_seq=1))
         with pytest.raises(IntegrityError):
             db.commit()
+
+
+def test_a_sqlite_foreign_key_failure_is_a_401_like_postgres(app):
+    """SQLite names no constraint; its FK errors map to 401 too."""
+    import asyncio
+    import sqlite3
+    from sqlalchemy.exc import IntegrityError
+    handler = app.exception_handlers[IntegrityError]
+    fk = IntegrityError("INSERT", {}, sqlite3.IntegrityError("FOREIGN KEY constraint failed"))
+    assert asyncio.run(handler(None, fk)).status_code == 401
+    other = IntegrityError("INSERT", {}, sqlite3.IntegrityError("UNIQUE constraint failed: users.email"))
+    with pytest.raises(IntegrityError):
+        asyncio.run(handler(None, other))

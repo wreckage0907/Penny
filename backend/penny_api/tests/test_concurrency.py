@@ -3,7 +3,7 @@ engine is a single shared connection, so it cannot interleave transactions."""
 import os
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 
 import pytest
 from fastapi.testclient import TestClient
@@ -196,3 +196,39 @@ def test_an_in_place_expense_edit_waits_for_a_deletion_and_gets_a_401(engine, pg
                 "old_name": "tea", "old_amount": 1, "old_category": "Food",
                 "new_name": "tea", "new_amount": 2, "new_category": "Food"}))
     assert r.status_code == 401, r.text
+
+
+# --- PR #29 review, round 3 -----------------------------------------------------
+
+def test_onboarding_and_claims_that_find_the_account_deleted_are_401s(engine, pg_app):
+    with TestClient(pg_app) as c:
+        token = c.post("/auth/signup", json={"email": "late@penny.app", "password": "penny123"}).json()["token"]
+        auth = {"Authorization": f"Bearer {token}"}
+        r = _deleted_mid_request(engine, c, auth, lambda: c.post("/onboarding/late", headers=auth, json={
+            "first_name": "a", "last_name": "b", "email": "e", "phone": ""}))
+        assert r.status_code == 401, r.text
+        auth = _account(c, "claims")
+        uid = c.get("/auth/me", headers=auth).json()["uid"]
+        r = _deleted_mid_request(engine, c, auth, lambda: c.post("/set-custom-claims", headers=auth, json={
+            "uid": uid, "username": "claims", "fullName": "C"}))
+        assert r.status_code == 401, r.text
+
+
+def test_reads_do_not_wait_behind_an_account_lock(engine, pg_app):
+    """A slow GET must not hold up a deletion or password change, so reads
+    take no lock: with the account row held elsewhere, they still answer."""
+    with TestClient(pg_app) as c:
+        auth = _account(c, "reader")
+        uid = c.get("/auth/me", headers=auth).json()["uid"]
+        pool = ThreadPoolExecutor(2)
+        with engine.connect() as holder:
+            holder.execute(text("SELECT 1 FROM users WHERE uid = :u FOR UPDATE"), {"u": uid})
+            try:
+                reads = [pool.submit(c.get, path, headers=auth)
+                         for path in ("/expenses/reader", "/onboarding/reader")]
+                done, _ = wait(reads, timeout=5)
+            finally:
+                holder.rollback()  # release first, so a blocked read can finish
+                pool.shutdown(wait=True)
+        assert len(done) == 2, "reads waited behind the account lock"
+        assert [r.result().status_code for r in reads] == [200, 200]
