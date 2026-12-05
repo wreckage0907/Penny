@@ -86,7 +86,29 @@ clone); that is a separate decision if it's ever wanted.
 | B4 | Penny AI chat (Gemini, server-side key) | merged (PR #32, 0c1a210) | `POST /chat`; Android `HttpChatModel` |
 | B5 | Profile pictures | merged (PR #33, bb8f29c) | `/prof/{username}` + signed image links; Android `HttpProfileImages`, system photo picker, `AvatarImages` |
 | B6 | Course content + MCQ question bank | merged (PR #34, 40780f4) | Legacy `/subfolder`, `/get-file`, `/generate_questions` served from files shipped with the API; Android `HttpCourseContent`, token-carrying `McqService` |
-| B7 | Market data (stocks) | in review | `/stocks/live` + `/stocks/historical` from Yahoo Finance's chart API; Android `HttpStockMarket`. Connected mode now has no fakes left |
+| B7 | Market data (stocks) | merged (PR #35, 13a3e55) | `/stocks/live` + `/stocks/historical` from Yahoo Finance's chart API; Android `HttpStockMarket`. Connected mode now has no fakes left |
+
+
+**Status (2026-12-06): every surface the app uses is on the Penny API.**
+Connected mode (`penny.apiUrl` set) has no fakes left; the demo world (blank
+url) stays all-fake by design. Not done, each its own decision:
+- **Legacy backend** (`backend/main.py`, `routers/`) is still in the repo as
+  reference; deleting it (and its `backend-check` CI job) is ask-first.
+- **Data:** Firestore users and the Storage lessons are not migrated (no
+  service-account key in this clone). The API serves the app's former sample
+  lessons and question bank (`backend/penny_api/content/`).
+- **Deployment:** the API runs locally only (uvicorn + docker Postgres); no
+  hosting, no migrations tool (`create_all`), release builds have no apiUrl.
+- **Auth gaps:** Google / Phone OTP say "not available yet"; password-reset
+  codes are logged on the server, not emailed.
+- **Known CI flake:** `ConnectedProfilePictureE2eTest` once failed in
+  teardown on main ("Gave up waiting for queue to shut down": the compose rule
+  outlives `@After`, so the app can still have a request open while
+  MockWebServer shuts down). Changing the teardown is ask-first.
+- **UI findings** from the 2026-12-05 walkthrough (header "SIP goal recorded"
+  always shown, Budget's empty state ignoring income, "Complete Lesson 0 to
+  unlock", Home's hard-coded lesson card, plurals, the Plan footnote) are
+  open; the ones touching artboard copy need ledger decisions.
 
 **B1 decisions:**
 - **Contract preserved.** Paths, bodies, status codes, `"404: …"` details sent
