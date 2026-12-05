@@ -1,0 +1,462 @@
+{
+  "introduction_to_personal_finance": {
+    "display": "Introduction to Personal Finance",
+    "questions": [
+      {
+        "question": "What is the main goal of a budget?",
+        "options": [
+          "A) To spend more each month",
+          "B) To plan how money is earned and spent",
+          "C) To avoid paying taxes",
+          "D) To borrow money easily"
+        ],
+        "ans": "B",
+        "hint": "Think about planning ahead."
+      },
+      {
+        "question": "Which of these is a need?",
+        "options": [
+          "A) Concert tickets",
+          "B) A new phone case",
+          "C) Rent",
+          "D) Takeaway coffee"
+        ],
+        "ans": "C",
+        "hint": "Needs keep you housed, fed and safe."
+      },
+      {
+        "question": "In the 50/30/20 rule, what is the 20% for?",
+        "options": [
+          "A) Wants",
+          "B) Needs",
+          "C) Taxes",
+          "D) Savings and debt repayment"
+        ],
+        "ans": "D",
+        "hint": "It builds your future."
+      },
+      {
+        "question": "What is an emergency fund?",
+        "options": [
+          "A) Money set aside for unexpected costs",
+          "B) A credit card limit",
+          "C) A government benefit",
+          "D) A loan from family"
+        ],
+        "ans": "A",
+        "hint": "It is there for surprises."
+      },
+      {
+        "question": "Compound interest means…",
+        "options": [
+          "A) Interest only on the original amount",
+          "B) Interest earned on interest too",
+          "C) A fixed fee",
+          "D) Interest that decreases over time"
+        ],
+        "ans": "B",
+        "hint": "It snowballs."
+      },
+      {
+        "question": "Which usually has the highest risk?",
+        "options": [
+          "A) Savings account",
+          "B) Fixed deposit",
+          "C) Stocks",
+          "D) Cash at home"
+        ],
+        "ans": "C",
+        "hint": "Higher potential return, higher risk."
+      },
+      {
+        "question": "Net worth is…",
+        "options": [
+          "A) Monthly income",
+          "B) Assets minus liabilities",
+          "C) Total savings",
+          "D) Credit score"
+        ],
+        "ans": "B",
+        "hint": "What you own minus what you owe."
+      },
+      {
+        "question": "Tracking expenses helps you…",
+        "options": [
+          "A) Spend without limits",
+          "B) Find where money goes",
+          "C) Raise your salary",
+          "D) Avoid taxes"
+        ],
+        "ans": "B",
+        "hint": "You can't manage what you don't measure."
+      },
+      {
+        "question": "A good first financial goal is…",
+        "options": [
+          "A) Buying a luxury car",
+          "B) Building an emergency fund",
+          "C) Taking a big loan",
+          "D) Day trading"
+        ],
+        "ans": "B",
+        "hint": "Safety first."
+      },
+      {
+        "question": "Inflation reduces…",
+        "options": [
+          "A) Prices",
+          "B) The purchasing power of money",
+          "C) Interest rates",
+          "D) Taxes"
+        ],
+        "ans": "B",
+        "hint": "The same money buys less over time."
+      }
+    ]
+  },
+  "setting_financial_goals": {
+    "display": "Setting Financial Goals",
+    "questions": [
+      {
+        "question": "Goals: sample question 1?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "A",
+        "hint": "Sample hint 1."
+      },
+      {
+        "question": "Goals: sample question 2?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "B",
+        "hint": "Sample hint 2."
+      },
+      {
+        "question": "Goals: sample question 3?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "C",
+        "hint": "Sample hint 3."
+      },
+      {
+        "question": "Goals: sample question 4?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "D",
+        "hint": "Sample hint 4."
+      },
+      {
+        "question": "Goals: sample question 5?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "A",
+        "hint": "Sample hint 5."
+      },
+      {
+        "question": "Goals: sample question 6?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "B",
+        "hint": "Sample hint 6."
+      },
+      {
+        "question": "Goals: sample question 7?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "C",
+        "hint": "Sample hint 7."
+      },
+      {
+        "question": "Goals: sample question 8?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "D",
+        "hint": "Sample hint 8."
+      },
+      {
+        "question": "Goals: sample question 9?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "A",
+        "hint": "Sample hint 9."
+      },
+      {
+        "question": "Goals: sample question 10?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "B",
+        "hint": "Sample hint 10."
+      }
+    ]
+  },
+  "budgeting_and_expense_tracking": {
+    "display": "Budgeting and Expense Tracking",
+    "questions": [
+      {
+        "question": "Budgeting: sample question 1?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "A",
+        "hint": "Sample hint 1."
+      },
+      {
+        "question": "Budgeting: sample question 2?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "B",
+        "hint": "Sample hint 2."
+      },
+      {
+        "question": "Budgeting: sample question 3?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "C",
+        "hint": "Sample hint 3."
+      },
+      {
+        "question": "Budgeting: sample question 4?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "D",
+        "hint": "Sample hint 4."
+      },
+      {
+        "question": "Budgeting: sample question 5?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "A",
+        "hint": "Sample hint 5."
+      },
+      {
+        "question": "Budgeting: sample question 6?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "B",
+        "hint": "Sample hint 6."
+      },
+      {
+        "question": "Budgeting: sample question 7?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "C",
+        "hint": "Sample hint 7."
+      },
+      {
+        "question": "Budgeting: sample question 8?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "D",
+        "hint": "Sample hint 8."
+      },
+      {
+        "question": "Budgeting: sample question 9?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "A",
+        "hint": "Sample hint 9."
+      },
+      {
+        "question": "Budgeting: sample question 10?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "B",
+        "hint": "Sample hint 10."
+      }
+    ]
+  },
+  "online_and_mobile_banking": {
+    "display": "Online and Mobile Banking",
+    "questions": [
+      {
+        "question": "Banking: sample question 1?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "A",
+        "hint": "Sample hint 1."
+      },
+      {
+        "question": "Banking: sample question 2?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "B",
+        "hint": "Sample hint 2."
+      },
+      {
+        "question": "Banking: sample question 3?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "C",
+        "hint": "Sample hint 3."
+      },
+      {
+        "question": "Banking: sample question 4?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "D",
+        "hint": "Sample hint 4."
+      },
+      {
+        "question": "Banking: sample question 5?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "A",
+        "hint": "Sample hint 5."
+      },
+      {
+        "question": "Banking: sample question 6?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "B",
+        "hint": "Sample hint 6."
+      },
+      {
+        "question": "Banking: sample question 7?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "C",
+        "hint": "Sample hint 7."
+      },
+      {
+        "question": "Banking: sample question 8?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "D",
+        "hint": "Sample hint 8."
+      },
+      {
+        "question": "Banking: sample question 9?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "A",
+        "hint": "Sample hint 9."
+      },
+      {
+        "question": "Banking: sample question 10?",
+        "options": [
+          "A) First choice",
+          "B) Second choice",
+          "C) Third choice",
+          "D) Fourth choice"
+        ],
+        "ans": "B",
+        "hint": "Sample hint 10."
+      }
+    ]
+  }
+}
