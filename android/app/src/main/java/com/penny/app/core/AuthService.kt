@@ -68,6 +68,22 @@ interface AuthService {
      * (Firebase's reauthenticateWithCredential). False = wrong password.
      */
     suspend fun reauthenticate(email: String, password: String): Boolean
+
+    /**
+     * Backend slice B2: false where Google / Phone OTP sign-in do not exist
+     * yet (the Penny API); the login screen then says so instead of trying.
+     */
+    val supportsSocialSignIn: Boolean get() = true
+}
+
+/**
+ * Backend slice B2 (maintainer decision): the server resolves an email OR a
+ * username at login, so no public username → email lookup is needed.
+ * Implemented by [HttpAuthService]; the fakes keep the v1 lookup flow.
+ */
+interface ServerSideLogin {
+    /** Null on any failure (wrong details, unknown account, network). */
+    suspend fun loginWithIdentifier(identifier: String, password: String): PennyUser?
 }
 
 /** Outcome of [AuthService.completePasswordReset]. */

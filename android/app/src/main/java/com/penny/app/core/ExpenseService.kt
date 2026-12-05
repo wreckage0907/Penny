@@ -1,18 +1,10 @@
 package com.penny.app.core
 
-import java.io.IOException
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import okhttp3.Call
-import okhttp3.Callback
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /**
  * Port of Flutter `ExpenseService` (expense_service.dart:29-163).
@@ -37,9 +29,14 @@ class ExpenseService(
     // (maintainer decision 2026-11-17, explicit ledger divergence from Dart's
     // hang-forever). Body decoding is UTF-8 (maintainer decision: fix Dart's
     // latin1 mojibake, explicit ledger divergence).
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .retryOnConnectionFailure(false)
-        .build(),
+    // B2: idle connections expire before the server's ([pennyHttpClient]).
+    private val client: OkHttpClient = pennyHttpClient(),
+    /**
+     * Backend slice B2: the signed-in user's bearer token (the Penny API
+     * admits only the owner of /{userId}). Null = no header (the legacy
+     * API had no auth).
+     */
+    private val token: () -> String? = { null },
 ) : ExpenseApi {
     private val json = Json
 
@@ -100,6 +97,7 @@ class ExpenseService(
     override suspend fun deleteExpense(year: Int, month: String, category: String, name: String) {
         val request = Request.Builder()
             .url(ExpenseUrls.deleteExpense(baseUrl, userId, year, month, category, name))
+            .bearer(token())
             .delete()
             .build()
         val (code, body) = execute(request)
@@ -111,6 +109,7 @@ class ExpenseService(
     private suspend fun write(method: String, url: String, body: String, action: String) {
         val request = Request.Builder()
             .url(url)
+            .bearer(token())
             .method(method, body.toRequestBody(JSON_MEDIA))
             .build()
         val (code, responseBody) = execute(request)
@@ -120,7 +119,7 @@ class ExpenseService(
     }
 
     private suspend fun read(url: String, action: String): JsonObject {
-        val request = Request.Builder().url(url).get().build()
+        val request = Request.Builder().url(url).bearer(token()).get().build()
         val (code, body) = execute(request)
         if (code != 200) {
             throw ExpenseApiException("Failed to $action: $body")
@@ -141,37 +140,6 @@ class ExpenseService(
             ?: throw IllegalArgumentException("Response is not a JSON object: $body")
     }
 
-    /**
-     * Status + UTF-8 body, both read on OkHttp's callback thread. Callers
-     * are screens on the main dispatcher; reading a body that is still
-     * arriving there throws NetworkOnMainThreadException (backend slice 1).
-     */
     private suspend fun execute(request: Request): Pair<Int, String> =
-        suspendCancellableCoroutine { cont ->
-            val call = client.newCall(request)
-            cont.invokeOnCancellation { call.cancel() }
-            call.enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) {
-                    cont.resumeWithException(e)
-                }
-
-                override fun onResponse(call: Call, response: Response) {
-                    val result = try {
-                        response.use { it.code to (it.body?.string() ?: "") }
-                    } catch (e: Exception) {
-                        // IOException mid-body, or e.g. an unsupported charset:
-                        // always resume, never leave the caller suspended.
-                        cont.resumeWithException(e)
-                        return
-                    }
-                    cont.resume(result)
-                }
-            })
-        }
-
-    private companion object {
-        // Verified against http 1.2.2 on the wire: the package appends
-        // charset=utf-8 to the explicit 'application/json' header.
-        val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
-    }
+        client.send(request).let { it.code to it.body }
 }

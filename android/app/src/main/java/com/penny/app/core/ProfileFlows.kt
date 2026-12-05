@@ -64,6 +64,42 @@ object ProfileFlows {
         Outcome.Failed("An error occurred while deleting account: $e")
     }
 
+    /** What the v2.1 delete modal does next. */
+    sealed interface DeletionResult {
+        data object WrongPassword : DeletionResult
+        data object Deleted : DeletionResult
+        data class Failed(val message: String) : DeletionResult
+    }
+
+    /**
+     * The delete modal's "Permanently Delete Account": reauthenticate with
+     * the typed password (the Penny API then accepts the deletion for 5
+     * minutes), then [deleteAccount]. B2 fix: a failed deletion is Failed;
+     * the modal used to ignore the outcome and close as if it had worked.
+     */
+    suspend fun confirmDeletion(
+        auth: AuthService,
+        directory: UserDirectory,
+        prefs: UserPrefs,
+        username: String?,
+        password: String,
+    ): DeletionResult {
+        val email = (auth.state.value as? AuthState.SignedIn)?.user?.email ?: ""
+        val confirmed = try {
+            auth.reauthenticate(email, password)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return DeletionResult.Failed(e.toString()) // unreachable, not a wrong password
+        }
+        if (!confirmed) return DeletionResult.WrongPassword
+        return when (val outcome = deleteAccount(auth, directory, prefs, username)) {
+            is Outcome.Done -> DeletionResult.Deleted
+            is Outcome.Failed -> DeletionResult.Failed(outcome.message)
+            Outcome.Silent -> DeletionResult.Failed("")
+        }
+    }
+
     /** Edit Profile prefill (:83-130): `userData?['x'] ?? ''`; any non-string → all empty. */
     data class Fields(val firstName: String, val lastName: String, val email: String, val phone: String)
 

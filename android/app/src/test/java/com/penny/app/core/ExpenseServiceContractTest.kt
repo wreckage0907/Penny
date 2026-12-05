@@ -423,4 +423,27 @@ class ExpenseServiceContractTest {
         assertEquals("12.5", entry["amount"]!!.jsonPrimitive.content)
         assertNull(entry["amount"]!!.jsonPrimitive.longOrNull)
     }
+
+    @Test
+    fun `B2 - every call carries the bearer token when one is provided, none by default`() = runBlocking<Unit> {
+        var token: String? = "tok-1"
+        val authed = ExpenseService(server.url("").toString().trimEnd('/'), "alice", token = { token })
+        repeat(7) { server.enqueue(ok()) }
+        authed.addExpense(Expense("x", 1.0, "Food", 2026, "November"))
+        authed.addIncome(1.0, 2026, "November")
+        authed.updateIncome(2026, "November", 1.0)
+        authed.getIncome(2026, "November")
+        authed.updateExpense("x", 1.0, "Food", "y", 2.0, "Food", 2026, "November")
+        authed.getExpenses(2026, "November")
+        authed.deleteExpense(2026, "November", "Food", "y")
+        repeat(7) { assertEquals("Bearer tok-1", server.takeRequest().getHeader("Authorization")) }
+
+        token = null // signed out: the provider is read per call
+        server.enqueue(ok())
+        authed.getExpenses()
+        assertNull(server.takeRequest().getHeader("Authorization"))
+        server.enqueue(ok())
+        service.getExpenses()
+        assertNull(server.takeRequest().getHeader("Authorization"))
+    }
 }

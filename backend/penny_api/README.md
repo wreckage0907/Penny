@@ -7,10 +7,21 @@ one surface at a time. The plan and every decision are in
 | Slice | Routes |
 |---|---|
 | B1 | `/expenses/{user_id}` (POST/GET/PUT/DELETE), `/income/{user_id}` (POST/GET), `PUT /income/{user_id}/{year}/{month}`, `/health` |
+| B2 | `/auth/signup`, `/auth/login`, `/auth/me` (GET/DELETE), `/auth/password`, `/auth/reauthenticate`, `/auth/reset/request`, `/auth/reset/complete`, `/usernames/{username}`, `/onboarding/{username}` (POST/GET/PUT/DELETE), `/set-custom-claims`, `/update-custom-claims/{uid}`, `/delete-custom-claims/{uid}` |
 
-The routes keep the legacy wire contract response for response, quirks
-included (see `ledger.py`). There is no auth yet: `user_id` comes from the
-URL, as in the legacy API.
+The B1 routes keep the legacy wire contract response for response, quirks
+included (see `ledger.py`).
+
+**Auth (B2).** Every route except `/health`, sign-up, login, the reset pair
+and `/usernames` needs `Authorization: Bearer <token>`. Tokens are HS256
+JWTs (`sub` = uid, `ver` = the account's token version, 30-day expiry),
+signed with `PENNY_JWT_SECRET`. A password change, reset or account
+deletion bumps the version, which revokes every older token. `/expenses`,
+`/income` and `/onboarding/{user_id}` answer only the account that owns that
+username (403 otherwise). Login takes an email (case-insensitive) or a
+username. Passwords are hashed with scrypt. In dev, password-reset codes are
+logged on the server (`WARNING: DEV ONLY - password reset code for …`)
+instead of emailed.
 
 ## Run it locally
 
@@ -20,11 +31,16 @@ From `backend/`:
 python3 -m venv penny_api/.venv
 penny_api/.venv/bin/pip install -r penny_api/requirements.txt
 docker compose -f penny_api/docker-compose.yml up -d --wait   # Postgres on :5432
-penny_api/.venv/bin/uvicorn penny_api.main:app --host 0.0.0.0 --port 8000
+PENNY_JWT_SECRET=dev-only-secret-at-least-32-characters \
+  penny_api/.venv/bin/uvicorn penny_api.main:create_app --factory --host 0.0.0.0 --port 8000
 ```
 
-`PENNY_DATABASE_URL` overrides the database (default: the compose Postgres).
-Tables are created on startup. There is no migrations tool yet.
+`PENNY_JWT_SECRET` is required (at least 32 characters; the app refuses to
+start without it). `PENNY_DATABASE_URL` overrides the database (default: the
+compose Postgres). Tables are created on startup. There is no migrations
+tool yet: `create_all` adds missing tables but never alters existing ones,
+so after a schema change, drop the dev tables first (B1 → B2 added
+`users`, `profiles` and `reset_codes`).
 
 ## Point the Android app at it
 
@@ -35,9 +51,12 @@ penny.apiUrl=http://10.0.2.2:8000
 ```
 
 Then build with `scripts/run.sh` (or pass `-Ppenny.apiUrl=…` to Gradle).
-Sign in as demo@penny.app / penny123: expenses and income now persist in
-Postgres. Everything else is still the demo fakes. Remove the line to go
-back to the all-fake app (what CI and the e2e suite use).
+Create an account on the sign-up screen (the database starts empty), or
+sign in with an email or username. Accounts, profiles, expenses and income
+persist in Postgres, and the session survives app restarts. Google and
+Phone OTP say they are not available yet. Everything else is still the
+demo fakes. Remove the line to go back to the all-fake app (what CI and the
+e2e suite use).
 
 ## Tests
 

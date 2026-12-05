@@ -22,12 +22,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { PennyApp(AppGraph.services) }
+        val services = AppGraph.services(applicationContext)
+        setContent { PennyApp(services) }
 
         val offlineReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action == "com.penny.app.SET_OFFLINE") {
-                    AppGraph.services.connectivity.setOnline(intent.getBooleanExtra("online", true))
+                    services.connectivity.setOnline(intent.getBooleanExtra("online", true))
                 }
             }
         }

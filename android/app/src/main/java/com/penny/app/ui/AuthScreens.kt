@@ -35,11 +35,15 @@ import androidx.compose.ui.unit.sp
 import com.penny.app.PennyServices
 import com.penny.app.R
 import com.penny.app.core.AuthFlows
+import com.penny.app.core.HttpAuthService
 import com.penny.app.core.AuthNext
 import com.penny.app.core.FakeAuthService
 import com.penny.app.core.NewUser
 import com.penny.app.core.ResetResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * v2.1 auth (artboard frames 01–03): a revised Sign In with a 48dp password
@@ -142,15 +146,21 @@ fun LoginScreen(services: PennyServices, nav: AuthNav) {
                     busy = true
                     error = null
                     scope.launch {
-                        val username = AuthFlows.resolveLoginIdentifier(id, services.users)
-                        val next = if (username == null) AuthNext.NOTHING else AuthFlows.login(
-                            username, password, services.users, services.auth, services.prefs,
-                        )
-                        busy = false
-                        when (next) {
-                            AuthNext.HOME -> nav.toHome()
-                            AuthNext.NOTHING, AuthNext.ONBOARDING ->
-                                error = "Could not sign in. Check your details and try again."
+                        // B2: signing in flips the root to Home, which disposes this
+                        // screen and cancels its scope mid-flow. Finish anyway (save
+                        // the prefs, route to onboarding): a Dart future outlived its
+                        // widget the same way. Main, not the disposed composition's
+                        // dispatcher: NavController must be driven on the main thread.
+                        withContext(NonCancellable + Dispatchers.Main) {
+                            val next = AuthFlows.signIn(id, password, services.users, services.auth, services.prefs)
+                            busy = false
+                            when (next) {
+                                AuthNext.HOME -> nav.toHome()
+                                // B2: a Penny API account that never finished onboarding.
+                                AuthNext.ONBOARDING -> nav.toOnboarding()
+                                AuthNext.NOTHING ->
+                                    error = "Could not sign in. Check your details and try again."
+                            }
                         }
                     }
                 },
@@ -159,8 +169,14 @@ fun LoginScreen(services: PennyServices, nav: AuthNav) {
             )
             Box(Modifier.padding(top = 20.dp)) { TextDivider("or continue with") }
             Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SocialContinue("Google", Modifier.weight(1f)) { signInSocial(services, nav, scope) }
-                SocialContinue("Phone OTP", Modifier.weight(1f)) { phoneDialog = true }
+                // B2: the Penny API has no Google / Phone OTP yet — say so.
+                val unavailable = !services.auth.supportsSocialSignIn
+                SocialContinue("Google", Modifier.weight(1f)) {
+                    if (unavailable) error = HttpAuthService.SOCIAL_UNAVAILABLE else signInSocial(services, nav, scope)
+                }
+                SocialContinue("Phone OTP", Modifier.weight(1f)) {
+                    if (unavailable) error = HttpAuthService.SOCIAL_UNAVAILABLE else phoneDialog = true
+                }
             }
             Row(
                 Modifier.padding(top = 20.dp).fillMaxWidth(),
@@ -281,7 +297,13 @@ fun RecoveryScreen(services: PennyServices, nav: AuthNav) {
                 "Send reset code",
                 {
                     scope.launch {
-                        if (services.auth.requestPasswordReset(email.trim())) {
+                        val found = try {
+                            services.auth.requestPasswordReset(email.trim())
+                        } catch (e: java.io.IOException) {
+                            codeError = UNREACHABLE
+                            return@launch
+                        }
+                        if (found) {
                             sent = true
                         } else {
                             codeError = "We couldn't find that account. Check the email and try again."
@@ -308,8 +330,12 @@ fun RecoveryScreen(services: PennyServices, nav: AuthNav) {
             )
             TextLink("Resend code", {
                 scope.launch {
-                    services.auth.requestPasswordReset(email.trim())
-                    codeError = "A new code is on its way. The previous one no longer works."
+                    codeError = try {
+                        services.auth.requestPasswordReset(email.trim())
+                        "A new code is on its way. The previous one no longer works."
+                    } catch (e: java.io.IOException) {
+                        UNREACHABLE
+                    }
                 }
             }, Modifier.padding(top = 2.dp), tag = "recovery-resend")
             Field(
@@ -322,7 +348,13 @@ fun RecoveryScreen(services: PennyServices, nav: AuthNav) {
                 "Save New Password",
                 {
                     scope.launch {
-                        when (services.auth.completePasswordReset(email.trim(), code.trim(), newPassword)) {
+                        val result = try {
+                            services.auth.completePasswordReset(email.trim(), code.trim(), newPassword)
+                        } catch (e: java.io.IOException) {
+                            codeError = UNREACHABLE
+                            return@launch
+                        }
+                        when (result) {
                             ResetResult.Success -> done = true
                             ResetResult.InvalidCode -> codeError = "That code doesn't match. Check the 6 digits and try again."
                             ResetResult.ExpiredCode -> codeError = "This code expired. Request a new code, then try again."
@@ -416,7 +448,12 @@ fun SignUpScreen(services: PennyServices, nav: AuthNav) {
                         com.penny.app.core.AuthFlows.SignUpResult.UsernameTaken ->
                             usernameError = "That username is already taken. Choose another."
                         com.penny.app.core.AuthFlows.SignUpResult.InvalidUsername ->
-                            usernameError = "Usernames can't be empty or contain '/'."
+                            usernameError = if (username.isBlank() || '/' in username) {
+                                "Usernames can't be empty or contain '/'."
+                            } else {
+                                // B2: the Penny API's username rule.
+                                com.penny.app.core.AuthFlows.USERNAME_RULE
+                            }
                         com.penny.app.core.AuthFlows.SignUpResult.Failed ->
                             formError = "Could not create your account. Check your details and try again."
                     }
@@ -495,3 +532,6 @@ fun OnboardingScreen(services: PennyServices, nav: AuthNav) {
         )
     }
 }
+
+/** B2: a real backend can be unreachable; the fakes never are. */
+private const val UNREACHABLE = "Couldn't reach Penny. Check your connection and try again."

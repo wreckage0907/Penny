@@ -2,28 +2,47 @@
 
 Run locally (from `backend/`):
     docker compose -f penny_api/docker-compose.yml up -d
-    uvicorn penny_api.main:app --port 8000
+    PENNY_JWT_SECRET=… uvicorn penny_api.main:create_app --factory --port 8000
 
-Slice 1 serves `/expenses` and `/income` only. The legacy Firebase app keeps
-serving everything else until later slices port it.
+Slice B1 serves `/expenses` and `/income`; B2 adds accounts (`/auth/*`),
+the onboarding profile and custom claims, and requires the owner's token on
+B1's routes. The legacy Firebase app keeps serving everything else.
+
+`PENNY_JWT_SECRET` (32+ characters) signs the tokens; the app refuses to
+start without it.
 """
+import logging
 import math
+import os
+import time
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import Callable, Optional
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 
+from .accounts import build_accounts, log_reset_code
 from .db import Database, make_engine
 from .ledger import build_router
-from .models import Base
+from .models import OWNER_FKS, Base
+from .security import Tokens
+
+log = logging.getLogger("uvicorn.error")
 
 
-def create_app(engine: Optional[Engine] = None) -> FastAPI:
+def create_app(
+    engine: Optional[Engine] = None,
+    jwt_secret: Optional[str] = None,
+    clock: Callable[[], float] = time.time,
+    send_reset_code: Callable[[str, str], None] = log_reset_code,
+) -> FastAPI:
     database = Database(engine or make_engine())
+    secret = jwt_secret or os.getenv("PENNY_JWT_SECRET", "")
+    tokens = Tokens(secret, clock)  # raises on a missing/short secret
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -33,7 +52,9 @@ def create_app(engine: Optional[Engine] = None) -> FastAPI:
         yield
 
     app = FastAPI(title="Penny API", lifespan=lifespan)
-    app.include_router(build_router(database.session))
+    accounts, _, require_owner = build_accounts(database.session, tokens, clock, send_reset_code)
+    app.include_router(accounts)
+    app.include_router(build_router(database.session, require_owner))
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError):
@@ -47,11 +68,25 @@ def create_app(engine: Optional[Engine] = None) -> FastAPI:
         ]
         return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
+    @app.exception_handler(IntegrityError)
+    async def integrity_error(_: Request, exc: IntegrityError):
+        # B2: per-user rows reference the account (FK, checked at commit). A
+        # write that passed the owner check while the account was being
+        # deleted finds it gone at commit: answer like a revoked token.
+        # Anything else is a real bug: 500, as before.
+        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        # SQLite names no constraint; there every FK is an owner FK.
+        sqlite_fk = constraint is None and "FOREIGN KEY constraint failed" in str(exc.orig)
+        if constraint in OWNER_FKS or sqlite_fk:
+            log.warning("write for a deleted account refused (%s): %s", constraint, exc.orig)
+            return JSONResponse(
+                status_code=401, content={"detail": "invalid-token"},
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        raise exc
+
     @app.get("/health")
     def health():
         return {"status": "ok"}
 
     return app
-
-
-app = create_app()
