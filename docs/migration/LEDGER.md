@@ -81,7 +81,7 @@ clone); that is a separate decision if it's ever wanted.
 | Slice | Surface | Status | Notes |
 |---|---|---|---|
 | B1 | `/expenses` + `/income` | in progress (PR open) | Wire contract kept response for response; Android connects when `penny.apiUrl` is set |
-| B2 | Auth + users (sign-up/login, user profile doc, delete-user cascade) | not started | ASK-FIRST: token design. Today `user_id` is trusted from the URL, as in the legacy API |
+| B2 | Auth + users (sign-up/login, user profile doc, delete-user cascade) | in progress (PR open, stacked on B1) | JWT bearer tokens, server-side login; Android `HttpAuthService` + `HttpUserDirectory` |
 | B3+ | TransactionMeta, AllocationStore, LearnStore, profile images, MCQ, stocks | not started | Seams listed under "New seams a real backend must fill" above |
 | — | Chat provider | deferred | Mocked (`FakeChatModel`) by maintainer instruction |
 
@@ -134,6 +134,63 @@ clone); that is a separate decision if it's ever wanted.
 - Connected mode keeps every other seam on the demo world's fakes (sign in
   as demo@penny.app / penny123 → username `demo`). It seeds nothing locally,
   so TransactionMeta (day, subcategory, payment) is lost on restart until B3.
+
+**B2 decisions** (maintainer, 2026-12-05: JWT tokens, server-side login,
+dev reset codes logged on the server, Google/Phone "not available yet"):
+- **Tokens:** HS256 JWT `{sub: uid, ver, iat, exp}` (30 days), signed with
+  `PENNY_JWT_SECRET` (required, at least 32 chars). Each request checks `ver`
+  against `users.token_version`. A password change, reset or account
+  deletion bumps it, revoking every older token. Plain sign-out is
+  client-side (the token stays valid until it expires), like Firebase.
+  Passwords use stdlib scrypt.
+- **Ownership:** `/expenses`, `/income` and `/onboarding/{user_id}` answer
+  only the account bound to that username (403 otherwise). The legacy API
+  trusted `user_id` from the URL.
+- **Divergence: no public profile reads.** The legacy `GET /onboarding/{u}`
+  was public, and the app used it to turn an email into a username before
+  signing in (and to check availability). Login now takes the identifier
+  as typed (`/auth/login`: `@` → email, case-insensitive; otherwise the
+  username, case-sensitive). Availability is `GET /usernames/{u}`
+  (`{available}` only). Login checks a dummy hash for unknown
+  accounts, so its timing doesn't reveal whether an account exists.
+- **Onboarding** `POST /onboarding/{u}` binds the username to the caller
+  (409 `username-taken` / `account-has-username`; a lost race is also a
+  409, not a 500). It also creates the profile with 0 coins and the empty
+  expenses doc the legacy one created. The claims endpoints keep their
+  paths and bodies but act only on the caller's uid.
+- **Password reset:** 6-digit code, 10-minute TTL, a new request
+  supersedes old codes, 5 wrong tries burn the pending codes. Success
+  revokes every session. `{sent}` keeps the fake's "no such account →
+  false" shape (an account-existence oracle, as the Firebase-era screen
+  already showed; "Needs your eye").
+- **Android:** `HttpAuthService` (session in `noBackupFilesDir`, because
+  allowBackup=true; a stored session signs in at launch without the
+  network; a 401 on `/auth/me` signs out; offline keeps the cached claims)
+  and `HttpUserDirectory`. Every Penny API call carries the bearer token.
+  `AuthFlows.signIn` takes the server path for a `ServerSideLogin` auth and
+  the v1 lookup path for the fakes. Reset screens report transport errors
+  ("Couldn't reach Penny…").
+- **Bug fix (Android, login):** signing in flips the root to Home, which
+  disposed the login screen and cancelled its coroutine mid-flow. On a
+  real network the claims read lost the race, so the prefs were never
+  saved and a username-less account was never sent to onboarding. A Dart
+  future outlived its widget. The rest of the flow now runs
+  `NonCancellable` on `Dispatchers.Main`. Pinned by
+  `ConnectedAuthE2eTest` with a 400 ms `/auth/me` (it failed before the
+  fix).
+- **Bug fix (Android, all Penny API calls):** retries are off (parity; a
+  resent POST /expenses appends twice), but OkHttp kept idle connections
+  for 5 minutes against uvicorn's 5 s keep-alive. The first request after a
+  pause went out on a dead socket and failed without reaching the server
+  (live: "Could not sign in" with the right password and nothing in the
+  server log; the same failure hits B1 writes). `pennyHttpClient()` keeps
+  retries off and drops idle connections after 4 s. Pinned by
+  `PennyHttpClientTest`. A production proxy with a shorter keep-alive
+  than 4 s would need this revisited.
+- **Not yet ported** (still fakes in connected mode): profile pictures,
+  TransactionMeta, allocations, learning progress (connected mode shows
+  the demo learning state for every account), market, chat. Firestore
+  users are not migrated.
 
 ## Feature parity
 
