@@ -125,7 +125,11 @@ class ProfileE2eTest {
         compose.onNodeWithTag("profile-delete").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("delete-account-modal") }
 
-        assertTrue(compose.onAllNodesWithTextExists("18 Nov transactions and all other finance data", substring = true))
+        // The impact line names the CURRENT month (the demo world seeds it),
+        // so the expectation tracks the clock instead of hardcoding one month.
+        val monthShort = com.penny.app.core.ExpenseDashboardText
+            .initialMonth(java.time.LocalDate.now().monthValue).take(3)
+        assertTrue(compose.onAllNodesWithTextExists("18 $monthShort transactions and all other finance data", substring = true))
         assertTrue(compose.onAllNodesWithTextExists("Course progress, streaks, badges, and 240 coins", substring = true))
 
         compose.onNodeWithTag("delete-password-input").performTextInput("wrongpass")
