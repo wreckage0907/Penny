@@ -236,7 +236,7 @@ implementation.
   negative/NaN/Inf/±0.0/underflow, headless split→projection chain, `Money.format`
   extracted to core with tests. testTags added to header texts.
 - Verified: `./gradlew test assembleDebug` green; e2e 1/1 on emulator penny
-  (API 36); install+launch+screenshot (`migration/shots/slice001.png`).
+  (API 36); install+launch+screenshot (`docs/screenshots/slice001.png`).
 - Infra audit (subagent) pre-first-CI: blocker = missing `pull-requests: read`
   for dorny/paths-filter on PR events; warnings = invalid `build-root-directory`
   input on setup-gradle@v5, paths-filter v3 (node20) → v4, unbounded emulator
@@ -402,7 +402,7 @@ implementation.
   ECMAScript rule, unreached by any golden.
 - Tests: JVM 142 (+AuthServiceTest 4, AppRoutesTest 4, MoneyTest +2 incl. a
   5,965-line Dart-emitted resource); e2e 9/9 (+AppShellE2eTest 2,
-  LaunchE2eTest 1). Screenshots: `migration/shots/slice006-{login,home}.png`.
+  LaunchE2eTest 1). Screenshots: `docs/screenshots/slice006-{login,home}.png`.
 - Visual divergence (deferred to screen slices): Google Fonts (dmSans,
   poppins, darkerGrotesque) not bundled yet — system font.
 
@@ -429,7 +429,7 @@ implementation.
 - Navigation divergence (stack shape only): Flutter pushes '/home' after
   sign-in; here "home" pops to the root, which AuthWrapper renders as Home.
 - Visual: brand icons for Google/GitHub are letter badges ("G", "GH"); fonts
-  are system (deferred). Screenshots: `migration/shots/slice007-{login,signup}.png`.
+  are system (deferred). Screenshots: `docs/screenshots/slice007-{login,signup}.png`.
 - Tests: JVM 152 (+AuthFlowsTest 10); e2e 14/14 (+AuthE2eTest 5: username
   login, silent wrong password, sign-up → onboarding → home → sign-out →
   log back in with the new username, Dart onboarding error text, phone flow).
@@ -460,7 +460,7 @@ implementation.
   readJson) cannot happen — the asset is read synchronously; Home's nested
   MaterialApp/Navigator is flattened into the single NavHost.
 - Visual: asset illustrations sized in dp = PNG px (Flutter logical pixels).
-  Screenshot `migration/shots/slice008-home.png`.
+  Screenshot `docs/screenshots/slice008-home.png`.
 - Tests: JVM 160 (+HomeLogicTest 7, AuthFlowsTest +1); e2e 18/18
   (+HomeE2eTest 4; shell/auth e2e now use the real Home + profile sign-out).
 
@@ -500,7 +500,7 @@ implementation.
   DartTextTest +2); e2e 24/24 (+ExpenseTrackerE2eTest 6: totals/legend/
   categories, month switch + int-0 income, add validation/silent/success,
   sheet edit + delete, income garbage + entered-not-sum, analysis tab).
-  Screenshot `migration/shots/slice009-dashboard.png`.
+  Screenshot `docs/screenshots/slice009-dashboard.png`.
 - 008 review note folded in: unused `username` state removed from Home.
 
 ### 010 — Courses: module list → learning path → lesson + TTS, on fakes
@@ -540,7 +540,7 @@ implementation.
   names with "" dropped; path tap → lesson → spoken cleaned text + stop;
   module without background → error). Note: touch-injection offsets are
   relative to a node's VISIBLE bounds (cost one debugging round).
-  Screenshots `migration/shots/slice010-{courses,path,lesson}.png`.
+  Screenshots `docs/screenshots/slice010-{courses,path,lesson}.png`.
 
 ### 011 — Practice list + MCQ page on a fake questions backend
 - Branch `migration/011-practice` → PR. OC review + ci-ok → merge.
@@ -566,7 +566,7 @@ implementation.
 - Tests: JVM 186 (+FakeMcqBackendTest 4); e2e 33/33 (+PracticeE2eTest 6:
   unfinished no-op + Chapter 1 opens, wrong answer reveal + lock, next to
   10/10 and no-op, hint, double-wrapped fetch error, empty-chapter
-  RangeError). Screenshots `migration/shots/slice011-{practice,mcq}.png`.
+  RangeError). Screenshots `docs/screenshots/slice011-{practice,mcq}.png`.
 
 ### 012 — Profile Settings + Edit Profile on fakes
 - Branch `migration/012-profile` → PR. OC review + ci-ok → merge.
@@ -602,7 +602,7 @@ implementation.
 - Tests: JVM 195 (+ProfileFlowsTest 9); e2e 38/38 (+ProfileE2eTest 5:
   identity + sign out, change password mismatch→success→next login, edit
   prefill + four toasts + claims, picture upload→delete, delete account).
-  Screenshots `migration/shots/slice012-{settings,edit-toasts}.png`.
+  Screenshots `docs/screenshots/slice012-{settings,edit-toasts}.png`.
 
 ### 013 — Analysis tab on the fake backend (+ 012 review follow-ups)
 - Branch `migration/013-analysis` → PR. OC review + ci-ok → merge.
@@ -628,7 +628,7 @@ implementation.
 - Tests: JVM 199 (+AnalysisLogicTest 3, ProfileFlowsTest +1); e2e 41/41
   (+AnalysisTabE2eTest 3: demo split + first category, expenses-without-
   income month → no data, previous month). Screenshots
-  `migration/shots/slice013-analysis{,-pies}.png`.
+  `docs/screenshots/slice013-analysis{,-pies}.png`.
 
 ### 014 — Market (stocks) page on a synthetic fake market
 - Branch `migration/014-stocks` → PR. OC review + ci-ok → merge.
@@ -652,7 +652,7 @@ implementation.
   FIRST/LAST points, y the min/max; green line, no axes.
 - Tests: JVM 204 (+StockLogicTest 5); e2e 44/44 (+StockE2eTest 3: hard-coded
   card + 0.0 holdings, buy → oversell error → sell to 0.0, search → NKE +
-  range switch). Screenshot `migration/shots/slice014-market.png`.
+  range switch). Screenshot `docs/screenshots/slice014-market.png`.
 
 ### 015 — Gemini Chat page on a fake chat model (ALL Flutter routes migrated)
 - Branch `migration/015-chatbot` → PR. OC review + ci-ok → merge.
@@ -689,7 +689,7 @@ implementation.
   bottom bar stay visible while typing (affects every text-input screen).
 - Tests: JVM 209 (+ChatLogicTest 4); e2e 48/48 (+StockE2eTest 1; ChatbotE2eTest 3: streamed
   markdown reply, numbered chats keep separate history, empty input + bottom
-  bar). Screenshot `migration/shots/slice015-chat.png`.
+  bar). Screenshot `docs/screenshots/slice015-chat.png`.
 
 ### 016 — v2.1 Warm Terracotta redesign (artboard → app) — merged, PR #25 (`86afef3`)
 
@@ -723,7 +723,7 @@ redesign: 15 core screens + the 6-screen state library.
   Tests: JVM 235 (12 new/rewritten suites); e2e rewritten for v2.1, 46/46
   green on the emulator (AppShell, Auth, Recovery, Home incl. first-run,
   Budget, Learn, Quiz, Ai, Offline, Profile, Stock + the on-device core
-  suites). Screenshot set: `migration/shots/v21-*.png` (13 screens).
+  suites). Screenshot set: `docs/screenshots/v21-*.png` (13 screens).
 - e2e-loop lessons (the suite found real app bugs, all fixed): clickable
   scrim merging modal children away (ConfirmModal restructured), tags on
   clickable nodes not their children, chat lists must anchor newest at

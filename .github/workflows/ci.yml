@@ -111,7 +111,7 @@ jobs:
           python-version: '3.10'  # matches backend/Dockerfile (python:3.10-slim)
       # The backend has no tests yet and heavy deps (faiss, torch) that need
       # secrets to import. Syntax check for now; real tests come with the
-      # backend slices (see migration/LEDGER.md).
+      # backend slices (see docs/migration/LEDGER.md).
       - name: Syntax check
         run: python -m compileall -q backend
 
