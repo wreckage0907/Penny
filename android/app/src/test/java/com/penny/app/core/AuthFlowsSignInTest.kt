@@ -1,0 +1,86 @@
+package com.penny.app.core
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Backend slice B2: the login button's [AuthFlows.signIn] — the v1 lookup
+ * path for the fakes, the server-side path for a [ServerSideLogin] auth.
+ */
+class AuthFlowsSignInTest {
+
+    /** A server-side-login auth: the identifier goes to the "server" as is. */
+    private class ServerAuth(
+        private val claims: Map<String, String>?,
+        private val accepts: (String, String) -> Boolean,
+    ) : AuthService by FakeAuthService(), ServerSideLogin {
+        val identifiers = mutableListOf<String>()
+        var signedIn = false
+        override suspend fun loginWithIdentifier(identifier: String, password: String): PennyUser? {
+            identifiers += identifier
+            return if (accepts(identifier, password)) PennyUser("uid-1", "ana@penny.app").also { signedIn = true } else null
+        }
+        override suspend fun customClaims(): Map<String, String>? = if (signedIn) claims else null
+    }
+
+    private val directory = runBlocking { FakeUserDirectory.demo(FakeAuthService.demo()) }
+
+    @Test
+    fun `fakes keep the v1 path - username or email via the directory`() = runBlocking {
+        for (input in listOf("demo", " ${FakeAuthService.DEMO_EMAIL} ")) {
+            val auth = FakeAuthService.demo()
+            val dir = FakeUserDirectory.demo(auth)
+            val prefs = InMemoryUserPrefs()
+            assertEquals(input, AuthNext.HOME, AuthFlows.signIn(input, "penny123", dir, auth, prefs))
+            assertEquals("demo", prefs.username())
+        }
+        val auth = FakeAuthService.demo()
+        assertEquals(AuthNext.NOTHING, AuthFlows.signIn("nobody", "penny123", FakeUserDirectory.demo(auth), auth, InMemoryUserPrefs()))
+    }
+
+    @Test
+    fun `server path signs in with the trimmed identifier and saves the claimed username`() = runBlocking {
+        val auth = ServerAuth(mapOf("username" to "ana", "fullName" to "Ana Rao")) { _, p -> p == "penny123" }
+        val prefs = InMemoryUserPrefs()
+        assertEquals(AuthNext.HOME, AuthFlows.signIn("  Ana@Penny.app ", "penny123", directory, auth, prefs))
+        assertEquals(listOf("Ana@Penny.app"), auth.identifiers)
+        assertEquals("ana", prefs.username())
+        assertEquals("Ana Rao", prefs.fullName())
+    }
+
+    @Test
+    fun `server path sends an account without a username to onboarding`() = runBlocking {
+        val auth = ServerAuth(emptyMap()) { _, _ -> true }
+        val prefs = InMemoryUserPrefs()
+        assertEquals(AuthNext.ONBOARDING, AuthFlows.signIn("ana@penny.app", "penny123", directory, auth, prefs))
+        assertNull(prefs.username())
+    }
+
+    @Test
+    fun `server path failures and blank input are silent`() = runBlocking {
+        val auth = ServerAuth(mapOf("username" to "ana")) { _, _ -> false }
+        val prefs = InMemoryUserPrefs()
+        assertEquals(AuthNext.NOTHING, AuthFlows.signIn("ana", "nope", directory, auth, prefs))
+        assertEquals(AuthNext.NOTHING, AuthFlows.signIn("   ", "penny123", directory, auth, prefs))
+        assertEquals(listOf("ana"), auth.identifiers)
+        assertNull(prefs.username())
+    }
+
+    @Test
+    fun `sign-up asks the directory for availability before creating the account`() = runBlocking {
+        val auth = FakeAuthService.demo()
+        var asked: String? = null
+        val demoDirectory = FakeUserDirectory.demo(auth)
+        val taken = object : UserDirectory by demoDirectory {
+            override suspend fun isUsernameAvailable(username: String): Boolean { asked = username; return false }
+        }
+        val result = AuthFlows.signUpWithProfile("Ana Rao", "ana", "ana@penny.app", "penny123", taken, auth)
+        assertEquals(AuthFlows.SignUpResult.UsernameTaken, result)
+        assertEquals("ana", asked)
+        assertNull(auth.uidOf("ana@penny.app")) // no account stranded
+        assertTrue(auth.state.value is AuthState.SignedOut)
+    }
+}

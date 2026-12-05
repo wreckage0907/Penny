@@ -38,6 +38,13 @@ interface UserDirectory {
      * it by scanning. **Needs maintainer eyes for the real stack.**
      */
     suspend fun usernameForEmail(email: String): String? = null
+
+    /**
+     * Sign-up's availability check (frame 03). Default: no profile document
+     * under that name. The Penny API answers publicly (B2) because profiles
+     * there are owner-only.
+     */
+    suspend fun isUsernameAvailable(username: String): Boolean = getUser(username) == null
 }
 
 /** NewUser (onboarding_page.dart:15-29). */
@@ -214,6 +221,34 @@ object AuthFlows {
         return AuthNext.HOME
     }
 
+    /**
+     * The login button (frame 01, "Email or username"). With a
+     * [ServerSideLogin] auth (the Penny API, B2) the server resolves the
+     * identifier; the username then comes from the account's claims, and an
+     * account that never finished onboarding goes to onboarding. Otherwise
+     * the v1 path: resolve through the directory, then [login].
+     */
+    suspend fun signIn(
+        input: String,
+        password: String,
+        directory: UserDirectory,
+        auth: AuthService,
+        prefs: UserPrefs,
+    ): AuthNext {
+        if (auth !is ServerSideLogin) {
+            val username = resolveLoginIdentifier(input, directory) ?: return AuthNext.NOTHING
+            return login(username, password, directory, auth, prefs)
+        }
+        val identifier = input.trim()
+        if (identifier.isEmpty()) return AuthNext.NOTHING
+        auth.loginWithIdentifier(identifier, password) ?: return AuthNext.NOTHING
+        val claims = auth.customClaims().orEmpty()
+        val username = claims["username"] ?: return AuthNext.ONBOARDING
+        prefs.saveUsername(username)
+        claims["fullName"]?.let { prefs.saveFullName(it) }
+        return AuthNext.HOME
+    }
+
     /** "Sign Up" (signup.dart:151-158): success → onboarding, else silent. */
     suspend fun signUp(email: String, password: String, auth: AuthService): AuthNext =
         if (auth.signUp(email, password) != null) AuthNext.ONBOARDING else AuthNext.NOTHING
@@ -297,7 +332,7 @@ object AuthFlows {
         auth: AuthService,
     ): SignUpResult {
         if (username.isBlank() || '/' in username) return SignUpResult.InvalidUsername
-        if (directory.getUser(username) != null) return SignUpResult.UsernameTaken
+        if (!directory.isUsernameAvailable(username)) return SignUpResult.UsernameTaken
         if (auth.signUp(email, password) == null) return SignUpResult.Failed
         val first = fullName.trim().substringBefore(' ')
         val last = fullName.trim().substringAfter(' ', "")
