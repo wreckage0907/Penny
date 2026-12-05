@@ -70,6 +70,45 @@ class AuthFlowsSignInTest {
     }
 
     @Test
+    fun `server path drops a previous account's prefs, even ones the new claims lack`() = runBlocking {
+        val auth = ServerAuth(mapOf("username" to "ana")) { _, _ -> true }
+        val prefs = InMemoryUserPrefs()
+        prefs.saveUsername("old")
+        prefs.saveFullName("Old Name")
+        assertEquals(AuthNext.HOME, AuthFlows.signIn("ana", "penny123", directory, auth, prefs))
+        assertEquals("ana", prefs.username())
+        assertNull(prefs.fullName())
+    }
+
+    @Test
+    fun `sign-up treats an availability check that throws as a failure, not a crash`() = runBlocking {
+        val auth = FakeAuthService.demo()
+        val demoDirectory = FakeUserDirectory.demo(auth)
+        val offline = object : UserDirectory by demoDirectory {
+            override suspend fun isUsernameAvailable(username: String): Boolean =
+                throw java.io.IOException("offline")
+        }
+        val result = AuthFlows.signUpWithProfile("Ana Rao", "ana", "ana@penny.app", "penny123", offline, auth)
+        assertEquals(AuthFlows.SignUpResult.Failed, result)
+        assertNull(auth.uidOf("ana@penny.app")) // no account created
+    }
+
+    @Test
+    fun `sign-up refuses a username the directory could never accept, before any account`() = runBlocking {
+        val auth = FakeAuthService.demo()
+        val demoDirectory = FakeUserDirectory.demo(auth)
+        var asked = false
+        val strict = object : UserDirectory by demoDirectory {
+            override fun isValidUsername(username: String) = ' ' !in username
+            override suspend fun isUsernameAvailable(username: String): Boolean { asked = true; return true }
+        }
+        val result = AuthFlows.signUpWithProfile("Ana Rao", "ana rao", "ana@penny.app", "penny123", strict, auth)
+        assertEquals(AuthFlows.SignUpResult.InvalidUsername, result)
+        assertEquals(false, asked)
+        assertNull(auth.uidOf("ana@penny.app"))
+    }
+
+    @Test
     fun `sign-up asks the directory for availability before creating the account`() = runBlocking {
         val auth = FakeAuthService.demo()
         var asked: String? = null

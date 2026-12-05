@@ -129,6 +129,7 @@ def build_accounts(
     """Returns (router, current_user dependency, require_owner dependency)."""
     router = APIRouter()
     db_dep = Depends(session_dependency)
+    code_key = tokens.code_key()
     bearer = HTTPBearer(auto_error=False)
 
     def current_user(
@@ -148,6 +149,16 @@ def build_accounts(
         if user.username is None or user.username != user_id:
             raise _fail(403, "forbidden")
         return user
+
+    def lock_current(db: Session, user: UserRow) -> None:
+        """Re-read the caller's row FOR UPDATE: account mutations serialize.
+        A concurrent password change/reset that bumped the version first
+        revoked this request's token, so it fails like any revoked token."""
+        seen = user.token_version
+        db.refresh(user, with_for_update=True)
+        if user.token_version != seen:
+            db.rollback()
+            raise HTTPException(401, "invalid-token", headers={"WWW-Authenticate": "Bearer"})
 
     def session_json(user: UserRow) -> dict:
         return {
@@ -205,6 +216,7 @@ def build_accounts(
 
     @router.post("/auth/password")
     def change_password(body: ChangePassword, user: UserRow = me_dep, db: Session = db_dep):
+        lock_current(db, user)
         if not verify_password(body.current_password, user.password_hash):
             raise _fail(401, "invalid-credential")
         check_new_password(body.new_password)
@@ -222,6 +234,7 @@ def build_accounts(
 
     @router.delete("/auth/me")
     def delete_account(user: UserRow = me_dep, db: Session = db_dep):
+        lock_current(db, user)
         if user.username is not None:
             delete_user_data(db, user.username)
         db.execute(delete(ResetCodeRow).filter_by(uid=user.uid))
@@ -231,21 +244,24 @@ def build_accounts(
 
     # --- recovery (v2.1 frame 02) ------------------------------------------------
 
-    def user_by_email(db: Session, email: str) -> Optional[UserRow]:
-        return db.scalars(select(UserRow).filter_by(email=email.strip().lower())).first()
+    def user_by_email(db: Session, email: str, lock: bool = False) -> Optional[UserRow]:
+        query = select(UserRow).filter_by(email=email.strip().lower())
+        # Locked: concurrent reset calls for one account serialize, so the
+        # attempt counter can't be raced past MAX_RESET_ATTEMPTS.
+        return db.scalars(query.with_for_update() if lock else query).first()
 
     @router.post("/auth/reset/request")
     def request_reset(body: ResetRequest, db: Session = db_dep):
         # {"sent": false} for an unknown email: the v2.1 screen says "no such
         # account", which the maintainer-approved design asks for.
-        user = user_by_email(db, body.email)
+        user = user_by_email(db, body.email, lock=True)
         if user is None:
             return {"sent": False}
         for pending in db.scalars(select(ResetCodeRow).filter_by(uid=user.uid)):
             pending.superseded = True
         code = f"{secrets.randbelow(10**6):06d}"
         db.add(ResetCodeRow(
-            uid=user.uid, code_hash=hash_code(user.uid, code),
+            uid=user.uid, code_hash=hash_code(code_key, user.uid, code),
             expires_at=clock() + RESET_TTL_SECONDS, superseded=False, attempts=0,
         ))
         db.commit()
@@ -254,13 +270,13 @@ def build_accounts(
 
     @router.post("/auth/reset/complete")
     def complete_reset(body: ResetComplete, db: Session = db_dep):
-        user = user_by_email(db, body.email)
+        user = user_by_email(db, body.email, lock=True)
         pending = list(db.scalars(
             select(ResetCodeRow).filter_by(uid=user.uid).order_by(ResetCodeRow.id)
         )) if user else []
         if not pending:
             return {"result": "invalid-code"}
-        wanted = hash_code(user.uid, body.code.strip())
+        wanted = hash_code(code_key, user.uid, body.code.strip())
         hit = next((p for p in reversed(pending) if p.code_hash == wanted), None)
         if hit is None:
             # Brute-force guard: a 6-digit code gets MAX_RESET_ATTEMPTS tries.
@@ -284,7 +300,11 @@ def build_accounts(
 
     @router.get("/usernames/{username}")
     def username_available(username: str, db: Session = db_dep):
-        """Public: sign-up checks availability before creating the account."""
+        """Public: sign-up checks availability before creating the account.
+        A name onboarding would refuse is never "available", so sign-up stops
+        before creating an account it couldn't finish."""
+        if not USERNAME.match(username):
+            return {"available": False}
         taken = (
             db.get(ProfileRow, username) is not None
             or db.scalars(select(UserRow).filter_by(username=username)).first() is not None

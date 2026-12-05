@@ -24,7 +24,7 @@ equality, exactly like the Python float it replaces.
 """
 from typing import Optional
 
-from sqlalchemy import BigInteger, Boolean, Float, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 EXPENSES_DOC = "expenses"
@@ -35,10 +35,18 @@ class Base(DeclarativeBase):
     pass
 
 
+# B2: per-user rows reference the owning account, so deleting it removes
+# them, and a write racing the deletion can't leave orphans for whoever
+# claims the username next. Deferred: onboarding binds the username and adds
+# the profile and ledger doc in one flush, in any order.
+def _owner_fk() -> ForeignKey:
+    return ForeignKey("users.username", ondelete="CASCADE", deferrable=True, initially="DEFERRED")
+
+
 class LedgerDoc(Base):
     __tablename__ = "ledger_docs"
 
-    user_id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, _owner_fk(), primary_key=True)
     doc: Mapped[str] = mapped_column(String, primary_key=True)
 
 
@@ -53,7 +61,7 @@ class ExpenseRow(Base):
     __table_args__ = {"sqlite_autoincrement": True}
 
     id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
-    user_id: Mapped[str] = mapped_column(String, index=True)
+    user_id: Mapped[str] = mapped_column(String, _owner_fk(), index=True)
     year: Mapped[int] = mapped_column(BigId)
     month: Mapped[str] = mapped_column(String)
     category: Mapped[str] = mapped_column(String)
@@ -69,7 +77,7 @@ class IncomeRow(Base):
     __table_args__ = (UniqueConstraint("user_id", "year", "month"), {"sqlite_autoincrement": True})
 
     id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
-    user_id: Mapped[str] = mapped_column(String, index=True)
+    user_id: Mapped[str] = mapped_column(String, _owner_fk(), index=True)
     year: Mapped[int] = mapped_column(BigId)
     month: Mapped[str] = mapped_column(String)
     amount: Mapped[float] = mapped_column(Float(precision=53))
@@ -99,7 +107,7 @@ class ProfileRow(Base):
     """The legacy `{username}/user` document: {"user": {firstName, …, coins}}."""
     __tablename__ = "profiles"
 
-    username: Mapped[str] = mapped_column(String, primary_key=True)
+    username: Mapped[str] = mapped_column(String, _owner_fk(), primary_key=True)
     first_name: Mapped[str] = mapped_column(String)
     last_name: Mapped[str] = mapped_column(String)
     email: Mapped[str] = mapped_column(String)
@@ -112,7 +120,9 @@ class ResetCodeRow(Base):
     __table_args__ = {"sqlite_autoincrement": True}
 
     id: Mapped[int] = mapped_column(BigId, primary_key=True, autoincrement=True)
-    uid: Mapped[str] = mapped_column(String, index=True)
+    uid: Mapped[str] = mapped_column(
+        String, ForeignKey("users.uid", ondelete="CASCADE", deferrable=True, initially="DEFERRED"), index=True,
+    )
     code_hash: Mapped[str] = mapped_column(String)
     expires_at: Mapped[float] = mapped_column(Float(precision=53))
     superseded: Mapped[bool] = mapped_column(Boolean, default=False)

@@ -41,8 +41,12 @@ class HttpUserDirectory(
         return if (reply.code == 200) Json.parseToJsonElement(reply.body) as? JsonObject else null
     }
 
+    /** The server's rule (accounts.py `USERNAME`); "." and ".." can't be a path segment. */
+    override fun isValidUsername(username: String): Boolean =
+        USERNAME.matches(username) && username != "." && username != ".."
+
     override suspend fun isUsernameAvailable(username: String): Boolean {
-        if (username.isEmpty() || '/' in username) return false
+        if (!isValidUsername(username)) return false
         val reply = client.send(request("/usernames/$username"))
         if (reply.code != 200) throw OnboardingException("Exception: Failed to check username: ${reply.body}")
         return (Json.parseToJsonElement(reply.body) as JsonObject)["available"] == JsonPrimitive(true)
@@ -67,19 +71,35 @@ class HttpUserDirectory(
     override suspend fun updateUser(username: String, firstName: String, lastName: String, email: String, phone: String): Boolean =
         client.send(request("/onboarding/$username", "PUT", profileBody(firstName, lastName, email, phone))).code == 200
 
+    /**
+     * 404 counts as done: the profile is already gone, e.g. a previous
+     * delete-account attempt removed it and then failed a later step. A
+     * retry must reach DELETE /auth/me instead of stopping here forever.
+     */
     override suspend fun deleteUser(username: String): Boolean =
-        client.send(request("/onboarding/$username", "DELETE")).code == 200
+        client.send(request("/onboarding/$username", "DELETE")).code.let { it == 200 || it == 404 }
 
     override suspend fun updateCustomClaims(uid: String, username: String, fullName: String): Boolean =
         client.send(request("/update-custom-claims/$uid", "PUT", buildJsonObject {
             put("username", username); put("fullName", fullName)
         })).code == 200
 
-    /** Response ignored, as in the app (profile_settings.dart:149). */
+    /**
+     * Response ignored, as in the app (profile_settings.dart:149). Transport
+     * errors too: DELETE /auth/me, the next step, removes the claims anyway.
+     */
     override suspend fun deleteCustomClaims(uid: String) {
-        client.send(request("/delete-custom-claims/$uid", "DELETE"))
+        try {
+            client.send(request("/delete-custom-claims/$uid", "DELETE"))
+        } catch (e: java.io.IOException) {
+            // ignored, see above
+        }
     }
 
     /** Not needed: the server resolves emails at login ([ServerSideLogin]). */
     override suspend fun usernameForEmail(email: String): String? = null
+
+    private companion object {
+        val USERNAME = Regex("^[A-Za-z0-9_.-]{1,40}$")
+    }
 }

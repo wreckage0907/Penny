@@ -448,7 +448,12 @@ fun SignUpScreen(services: PennyServices, nav: AuthNav) {
                         com.penny.app.core.AuthFlows.SignUpResult.UsernameTaken ->
                             usernameError = "That username is already taken. Choose another."
                         com.penny.app.core.AuthFlows.SignUpResult.InvalidUsername ->
-                            usernameError = "Usernames can't be empty or contain '/'."
+                            usernameError = if (username.isBlank() || '/' in username) {
+                                "Usernames can't be empty or contain '/'."
+                            } else {
+                                // B2: the Penny API's username rule.
+                                USERNAME_RULE
+                            }
                         com.penny.app.core.AuthFlows.SignUpResult.Failed ->
                             formError = "Could not create your account. Check your details and try again."
                     }
@@ -527,6 +532,9 @@ fun OnboardingScreen(services: PennyServices, nav: AuthNav) {
         )
     }
 }
+
+/** B2: the Penny API's username rule (accounts.py `USERNAME`). */
+internal const val USERNAME_RULE = "Use up to 40 letters, numbers, '.', '_' or '-'."
 
 /** B2: a real backend can be unreachable; the fakes never are. */
 private const val UNREACHABLE = "Couldn't reach Penny. Check your connection and try again."

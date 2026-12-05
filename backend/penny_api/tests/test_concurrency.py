@@ -1,6 +1,7 @@
 """Concurrent first writes (review of PR #28). Postgres only: the SQLite test
 engine is a single shared connection, so it cannot interleave transactions."""
 import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -69,3 +70,66 @@ def test_concurrent_onboardings_of_one_username_give_one_owner_and_409s(pg_app):
             "Authorization": f"Bearer {tokens[i]}"}, json={
             "first_name": "a", "last_name": "b", "email": "e", "phone": ""}).status_code)
     assert sorted(codes) == [200] + [409] * (N - 1)
+
+
+# --- PR #29 review ------------------------------------------------------------
+
+def _together(n, request):
+    """Run request(i) on n threads released at once (a barrier), so their
+    transactions really overlap."""
+    gate = threading.Barrier(n)
+
+    def run(i):
+        gate.wait()
+        return request(i)
+
+    with ThreadPoolExecutor(n) as pool:
+        return list(pool.map(run, range(n)))
+
+
+def test_concurrent_wrong_reset_codes_still_burn_the_code_after_five(pg_app, sent_codes):
+    """The attempt counter was a read-modify-write: 16 racing guesses left it
+    at 2-4 and the real code still worked. Now the account row is locked."""
+    with TestClient(pg_app) as c:
+        register(c, "victim")
+        c.post("/auth/reset/request", json={"email": "victim@penny.app"})
+        code = sent_codes[-1][1]
+        wrong = f"{(int(code) + 1) % 10**6:06d}"
+        results = _together(16, lambda _: c.post("/auth/reset/complete", json={
+            "email": "victim@penny.app", "code": wrong, "new_password": "hacked1",
+        }).json()["result"])
+        assert results == ["invalid-code"] * 16
+        late = c.post("/auth/reset/complete", json={
+            "email": "victim@penny.app", "code": code, "new_password": "hacked1"}).json()
+        assert late == {"result": "expired-code"}
+
+
+def test_concurrent_password_changes_leave_one_winner_and_revoke_the_rest(new):
+    """token_version was assigned, not incremented: both racers got working
+    tokens. The loser's token was revoked by the winner's change: 401."""
+    codes = _hammer(new, lambda c, i: c.post("/auth/password", json={
+        "current_password": "penny123", "new_password": f"newpass{i}"}).status_code)
+    assert sorted(codes) == [200] + [401] * (N - 1)
+
+
+def test_a_write_racing_account_deletion_leaves_nothing_for_the_next_owner(pg_app):
+    """A POST /expenses that passed the owner check before the deletion
+    committed used to orphan its row, inherited by whoever claimed the
+    username next. The rows now reference the account (FK cascade)."""
+    with TestClient(pg_app) as c:
+        auth = {"Authorization": f"Bearer {register(c, 'gone')}"}
+
+        def act(i):
+            if i == 0:
+                return c.delete("/auth/me", headers=auth).status_code
+            return c.post("/expenses/gone", headers=auth, json={
+                "name": f"e{i}", "amount": 1, "category": "Food", "year": 2024, "month": "May",
+            }).status_code
+
+        codes = _together(N, act)
+        assert codes[0] == 200
+        # A racing write either landed before the deletion (then cascaded),
+        # or found the account gone: at the owner check or at commit (401).
+        assert set(codes[1:]) <= {200, 401}
+        heir = {"Authorization": f"Bearer {register(c, 'gone', email='heir@penny.app')}"}
+        assert c.get("/expenses/gone", headers=heir).json() == {}

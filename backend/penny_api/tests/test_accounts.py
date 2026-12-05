@@ -328,3 +328,24 @@ def test_five_wrong_codes_kill_the_pending_code(make_client, sent_codes):
 
 def test_reset_for_an_unknown_email_completes_as_invalid(make_client):
     assert complete(make_client(), "123456", email="nobody@penny.app") == "invalid-code"
+
+
+def test_malformed_usernames_are_never_available(make_client):
+    """Onboarding refuses them, so sign-up must stop before creating an
+    account it couldn't finish (PR #29 review)."""
+    c = make_client()
+    # ("." and ".." never reach the route: URLs normalise them away; the
+    # Android client refuses them before asking.)
+    for bad in ["has space", "a@b", "ä", "x" * 41]:
+        assert c.get(f"/usernames/{bad}").json() == {"available": False}, bad
+    assert c.get("/usernames/fine_name.1").json() == {"available": True}
+
+
+def test_reset_codes_are_stored_as_a_keyed_digest():
+    from penny_api.security import Tokens, hash_code
+    import hashlib
+    a = Tokens("a" * 32, lambda: 0.0).code_key()
+    b = Tokens("b" * 32, lambda: 0.0).code_key()
+    assert hash_code(a, "uid", "123456") != hash_code(b, "uid", "123456")
+    assert hash_code(a, "uid", "123456") != hashlib.sha256(b"uid:123456").hexdigest()
+    assert a != b"a" * 32  # derived, not the JWT secret itself

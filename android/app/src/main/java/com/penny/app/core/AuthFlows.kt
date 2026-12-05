@@ -45,6 +45,12 @@ interface UserDirectory {
      * there are owner-only.
      */
     suspend fun isUsernameAvailable(username: String): Boolean = getUser(username) == null
+
+    /**
+     * Whether onboarding could ever accept [username] (B2: the Penny API's
+     * rule). Checked before sign-up creates an account it couldn't finish.
+     */
+    fun isValidUsername(username: String): Boolean = true
 }
 
 /** NewUser (onboarding_page.dart:15-29). */
@@ -243,6 +249,8 @@ object AuthFlows {
         if (identifier.isEmpty()) return AuthNext.NOTHING
         auth.loginWithIdentifier(identifier, password) ?: return AuthNext.NOTHING
         val claims = auth.customClaims().orEmpty()
+        // A previous account's username / fullName must not outlive it.
+        prefs.clear()
         val username = claims["username"] ?: return AuthNext.ONBOARDING
         prefs.saveUsername(username)
         claims["fullName"]?.let { prefs.saveFullName(it) }
@@ -331,8 +339,19 @@ object AuthFlows {
         directory: UserDirectory,
         auth: AuthService,
     ): SignUpResult {
-        if (username.isBlank() || '/' in username) return SignUpResult.InvalidUsername
-        if (!directory.isUsernameAvailable(username)) return SignUpResult.UsernameTaken
+        if (username.isBlank() || '/' in username || !directory.isValidUsername(username)) {
+            return SignUpResult.InvalidUsername
+        }
+        // B2: the HTTP directory throws offline or on a server error; that is
+        // a failed sign-up (no account was created yet), not a crash.
+        val available = try {
+            directory.isUsernameAvailable(username)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return SignUpResult.Failed
+        }
+        if (!available) return SignUpResult.UsernameTaken
         if (auth.signUp(email, password) == null) return SignUpResult.Failed
         val first = fullName.trim().substringBefore(' ')
         val last = fullName.trim().substringAfter(' ', "")

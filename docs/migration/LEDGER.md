@@ -187,6 +187,25 @@ dev reset codes logged on the server, Google/Phone "not available yet"):
   retries off and drops idle connections after 4 s. Pinned by
   `PennyHttpClientTest`. A production proxy with a shorter keep-alive
   than 4 s would need this revisited.
+- **Review fixes (PR #29, OpenCode):** reset completion and password
+  change lock the account row (the attempt counter and `token_version`
+  were racy read-modify-writes; a losing concurrent password change now
+  gets 401). Per-user rows have deferred FKs to the account with
+  `ON DELETE CASCADE`, so a write racing account deletion can't leave rows
+  for the next owner of the username (it gets 401). Reset codes are
+  stored as HMAC digests keyed from the server secret. `/usernames` and
+  the Android client refuse names onboarding would refuse, before an
+  account is created. A sign-up availability check that throws is a
+  failed sign-up, not a crash. A retried account deletion gets past an
+  already-deleted profile (404 counts as done). Late answers for an old
+  token no longer clobber a newer session. Login clears the previous
+  account's prefs. Each has a test that failed before the fix (race tests
+  use a barrier).
+- **Deferred to the maintainer:** rate limiting on the auth endpoints
+  (before any public deployment), and requiring the password server-side
+  for `DELETE /auth/me` (today any valid token can delete the account; the
+  app's password prompt is client-side). Username-less accounts can't
+  delete themselves from the app (`ProfileFlows` needs a username).
 - **Not yet ported** (still fakes in connected mode): profile pictures,
   TransactionMeta, allocations, learning progress (connected mode shows
   the demo learning state for every account), market, chat. Firestore

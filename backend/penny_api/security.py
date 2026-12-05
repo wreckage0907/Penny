@@ -42,9 +42,10 @@ def verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(actual, expected)
 
 
-def hash_code(uid: str, code: str) -> str:
-    """Reset codes are short-lived; a keyed digest keeps them out of the DB."""
-    return hashlib.sha256(f"{uid}:{code}".encode()).hexdigest()
+def hash_code(key: bytes, uid: str, code: str) -> str:
+    """HMAC-SHA256 keyed with a server secret: a leaked table can't be
+    brute-forced offline (a 6-digit code has only 10^6 values)."""
+    return hmac.new(key, f"{uid}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,10 @@ class Tokens:
             raise ValueError("PENNY_JWT_SECRET must be at least 32 characters")
         self._secret = secret
         self._clock = clock
+
+    def code_key(self) -> bytes:
+        """A key for reset-code digests, derived from (not equal to) the JWT secret."""
+        return hmac.new(self._secret.encode(), b"penny-reset-codes", hashlib.sha256).digest()
 
     def issue(self, uid: str, version: int) -> str:
         now = int(self._clock())

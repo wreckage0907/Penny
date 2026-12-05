@@ -62,6 +62,15 @@ class HttpAuthService(
 
     override val supportsSocialSignIn: Boolean get() = false
 
+    /**
+     * [remember] only if the session is still the one a request started
+     * with: a late answer for an old token must not sign out, or bring
+     * back, an account the device has moved on from.
+     */
+    private fun rememberIfCurrent(started: StoredSession, next: StoredSession?) {
+        if (session?.token == started.token) remember(next)
+    }
+
     private fun remember(next: StoredSession?) {
         session = next
         store.write(next)
@@ -127,10 +136,10 @@ class HttpAuthService(
             200 -> {
                 val claims = (runCatching { Json.parseToJsonElement(reply.body) }.getOrNull() as? JsonObject)
                     ?.let(::claimsOf) ?: return current.claims
-                if (session?.token == current.token) remember(current.copy(claims = claims))
+                rememberIfCurrent(current, session?.copy(claims = claims))
                 claims
             }
-            401 -> { remember(null); null }
+            401 -> { rememberIfCurrent(current, null); null }
             else -> current.claims
         }
     }
@@ -158,7 +167,7 @@ class HttpAuthService(
                 } catch (e: Exception) {
                     throw AuthFailure("Exception: Failed to change password: ${reply.body}")
                 }
-                remember(current.copy(token = token))
+                rememberIfCurrent(current, current.copy(token = token))
             }
             401 -> throw AuthFailure(FakeAuthService.INVALID_CREDENTIAL)
             400 -> throw AuthFailure(FakeAuthService.WEAK_PASSWORD)
@@ -179,7 +188,7 @@ class HttpAuthService(
         if (reply.code != 200 && reply.code != 401) {
             throw AuthFailure("Exception: Failed to delete account: ${reply.body}")
         }
-        remember(null)
+        rememberIfCurrent(current, null)
     }
 
     /** Transport errors throw [IOException]; the recovery screen reports them. */

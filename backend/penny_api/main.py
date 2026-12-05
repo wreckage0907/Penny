@@ -22,6 +22,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 
 from .accounts import build_accounts, log_reset_code
 from .db import Database, make_engine
@@ -63,6 +64,19 @@ def create_app(
             for e in exc.errors()
         ]
         return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
+
+    @app.exception_handler(IntegrityError)
+    async def integrity_error(_: Request, exc: IntegrityError):
+        # B2: per-user rows reference the account (FK, checked at commit). A
+        # write that passed the owner check while the account was being
+        # deleted finds it gone at commit: answer like a revoked token.
+        # Anything else is a real bug: 500, as before.
+        if "foreign key" in str(exc.orig).lower():
+            return JSONResponse(
+                status_code=401, content={"detail": "invalid-token"},
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        raise exc
 
     @app.get("/health")
     def health():

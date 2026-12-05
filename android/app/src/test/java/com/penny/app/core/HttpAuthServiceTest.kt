@@ -1,5 +1,7 @@
 package com.penny.app.core
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -121,6 +123,22 @@ class HttpAuthServiceTest {
         assertNull(auth.customClaims())
         assertEquals(AuthState.SignedOut, auth.state.value)
         assertNull(store.read())
+    }
+
+    @Test
+    fun `a late 401 for an old token does not sign out the newer session`() = runBlocking<Unit> {
+        store.write(ana)
+        val auth = service()
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"detail":"invalid-token"}""")
+            .setHeadersDelay(500, java.util.concurrent.TimeUnit.MILLISECONDS))
+        reply(200, sessionJson(token = "tok-2"))
+        val stale = async(Dispatchers.IO) { auth.customClaims() }
+        while (server.requestCount < 1) Thread.yield()
+        assertEquals(PennyUser("uid-1", "Ana@Penny.app"), auth.loginWithIdentifier("ana", "penny123"))
+        assertNull(stale.await())
+        assertEquals("tok-2", auth.token())
+        assertEquals("tok-2", store.read()!!.token)
+        assertTrue(auth.state.value is AuthState.SignedIn)
     }
 
     @Test

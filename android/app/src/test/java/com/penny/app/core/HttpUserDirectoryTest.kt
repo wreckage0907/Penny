@@ -68,6 +68,13 @@ class HttpUserDirectoryTest {
         reply(200, """{"available":false}""")
         assertFalse(directory().isUsernameAvailable("ana"))
         assertFalse(directory().isUsernameAvailable("a/b"))
+        // The server's rule: refused locally, never "available".
+        for (bad in listOf("has space", "a@b", "ä", "x".repeat(41), ".", "..", "")) {
+            assertFalse(bad, directory().isValidUsername(bad))
+            assertFalse(bad, directory().isUsernameAvailable(bad))
+        }
+        assertTrue(directory().isValidUsername("ana_rao.1-x"))
+        assertEquals(2, server.requestCount)
         reply(500, "boom")
         assertThrows(OnboardingException::class.java) { runBlocking { directory().isUsernameAvailable("x") } }
     }
@@ -125,6 +132,14 @@ class HttpUserDirectoryTest {
         assertEquals("DELETE", server.takeRequest().method)
         reply(403)
         assertFalse(directory().deleteUser("bob"))
+    }
+
+    @Test
+    fun `a retried account deletion gets past a profile an earlier attempt already removed`() = runBlocking<Unit> {
+        reply(404, """{"detail":"User not found"}""")
+        assertTrue(directory().deleteUser("ana"))
+        // Claims removal can't abort the flow either: DELETE /auth/me follows.
+        HttpUserDirectory("http://127.0.0.1:1", { token }).deleteCustomClaims("uid-1")
     }
 
     @Test
