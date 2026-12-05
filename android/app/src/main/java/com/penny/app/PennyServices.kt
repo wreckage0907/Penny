@@ -20,6 +20,8 @@ import com.penny.app.core.McqApi
 import com.penny.app.core.Speech
 import com.penny.app.core.Expense
 import com.penny.app.core.ExpenseApi
+import com.penny.app.core.ExpenseService
+import okhttp3.OkHttpClient
 import com.penny.app.core.FakeAuthService
 import com.penny.app.core.FakeExpenseBackend
 import com.penny.app.core.FakeProfileImages
@@ -75,6 +77,30 @@ class PennyServices(
             signedIn: Boolean = false,
             today: LocalDate = LocalDate.now(),
             pickImage: (suspend () -> String?)? = null,
+        ): PennyServices = demoWorld(signedIn, today, pickImage, apiUrl = null)
+
+        /**
+         * The app's services for a build: [apiUrl] blank = the all-fake demo
+         * world, otherwise [connected] to that Penny API.
+         */
+        fun forApiUrl(apiUrl: String, today: LocalDate = LocalDate.now()): PennyServices =
+            if (apiUrl.isBlank()) fakes(today = today) else connected(apiUrl, today)
+
+        /**
+         * Backend slice 1: expenses + income come from the Postgres-backed
+         * Penny API (backend/penny_api) through the 002 [ExpenseService], so
+         * they persist. Everything else is still the demo world's fakes:
+         * sign in as demo@penny.app / penny123 to reach username "demo". No
+         * demo month is seeded; the backend's data is what you see.
+         */
+        fun connected(apiUrl: String, today: LocalDate = LocalDate.now()): PennyServices =
+            demoWorld(signedIn = false, today = today, pickImage = null, apiUrl = apiUrl.trimEnd('/'))
+
+        private fun demoWorld(
+            signedIn: Boolean,
+            today: LocalDate,
+            pickImage: (suspend () -> String?)?,
+            apiUrl: String?,
         ): PennyServices {
             val auth = FakeAuthService(
                 mapOf(FakeAuthService.DEMO_EMAIL to FakeAuthService.DEMO_PASSWORD),
@@ -86,17 +112,33 @@ class PennyServices(
             val registry = FakeExpenseRegistry()
             val meta = InMemoryTransactionMeta()
             val allocations = InMemoryAllocationStore()
-            DemoMonth.seed(registry.forUser("demo"), meta, allocations, "demo", today)
+            if (apiUrl == null) DemoMonth.seed(registry.forUser("demo"), meta, allocations, "demo", today)
             val images = FakeProfileImages()
             // delete_user also drops the user's expenses doc and profile blobs.
+            // Connected: the API has no delete-user route yet, so server-side
+            // expenses outlive a deleted account (next slice: auth + users).
             val users = runBlocking {
                 FakeUserDirectory.demo(auth) { username ->
                     registry.remove(username)
                     runBlocking { images.delete(username) }
                 }
             }
+            val expenses: (String) -> ExpenseApi = if (apiUrl == null) {
+                registry::forUser
+            } else {
+                val client = OkHttpClient.Builder().retryOnConnectionFailure(false).build()
+                val clients = mutableMapOf<String, ExpenseApi>()
+                // One client per username, like the fake registry; screens
+                // call services.expenses(user) on every load.
+                val forUser: (String) -> ExpenseApi = { username ->
+                    synchronized(clients) {
+                        clients.getOrPut(username) { ExpenseService(apiUrl, username, client) }
+                    }
+                }
+                forUser
+            }
             return PennyServices(
-                auth, users, profileImages = images, expenses = registry::forUser,
+                auth, users, profileImages = images, expenses = expenses,
                 meta = meta, allocations = allocations,
                 learn = InMemoryLearnStore(LearnStores.demo(today)),
                 pickImage = pickImage,
@@ -105,9 +147,13 @@ class PennyServices(
     }
 }
 
-/** Process-wide instance used by MainActivity (survives configuration changes). */
+/**
+ * Process-wide instance used by MainActivity (survives configuration changes).
+ * `penny.apiUrl` in android/local.properties (e.g. http://10.0.2.2:8000 for
+ * the emulator) connects expenses + income to the Penny API; unset = fakes.
+ */
 object AppGraph {
-    val services: PennyServices by lazy { PennyServices.fakes() }
+    val services: PennyServices by lazy { PennyServices.forApiUrl(BuildConfig.PENNY_API_URL) }
 }
 
 /** One in-memory [FakeExpenseBackend] per username (Firestore collection per user). */

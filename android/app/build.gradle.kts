@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -17,6 +19,11 @@ android {
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Backend slice 1: blank = all-fake demo world (CI, e2e); set
+        // `penny.apiUrl` in local.properties or -Ppenny.apiUrl=… to connect
+        // expenses + income to backend/penny_api.
+        buildConfigField("String", "PENNY_API_URL", "\"${pennyApiUrl()}\"")
     }
 
     buildTypes {
@@ -36,7 +43,17 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
+}
+
+fun pennyApiUrl(): String {
+    val local = Properties()
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { local.load(it) }
+    val url = (findProperty("penny.apiUrl") as String?) ?: local.getProperty("penny.apiUrl", "")
+    require(url.none { it == '"' || it == '\\' }) { "penny.apiUrl must not contain quotes or backslashes" }
+    return url
 }
 
 dependencies {
