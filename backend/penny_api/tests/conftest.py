@@ -55,9 +55,15 @@ def sent_codes():
     return []
 
 
+def offline_market(ticker, params):
+    """Tests never reach Yahoo: /stocks answers 502 unless a test scripts the market."""
+    raise ConnectionError("network is off in tests")
+
+
 @pytest.fixture
 def app(engine, clock, sent_codes):
-    return create_app(engine, SECRET, clock, lambda email, code: sent_codes.append((email, code)))
+    return create_app(engine, SECRET, clock, lambda email, code: sent_codes.append((email, code)),
+                      market_transport=offline_market)
 
 
 def register(client: TestClient, username: str, email: str = "", password: str = PASSWORD) -> str:

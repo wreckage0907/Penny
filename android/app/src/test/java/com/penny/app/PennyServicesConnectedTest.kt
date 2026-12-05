@@ -10,6 +10,8 @@ import com.penny.app.core.HttpAuthService
 import com.penny.app.core.HttpAllocationStore
 import com.penny.app.core.HttpChatModel
 import com.penny.app.core.HttpCourseContent
+import com.penny.app.core.HttpStockMarket
+import com.penny.app.core.FakeStockMarket
 import com.penny.app.core.FakeCourseContent
 import com.penny.app.core.McqService
 import com.penny.app.core.FakeMcqBackend
@@ -66,6 +68,7 @@ class PennyServicesConnectedTest {
         assertTrue(services.profileImages is FakeProfileImages)
         assertTrue(services.courses is FakeCourseContent)
         assertTrue(services.mcq is FakeMcqBackend)
+        assertTrue(services.stocks is FakeStockMarket)
         assertTrue(api.getExpenses(2026, month).toString().contains("BigBasket Monthly"))
         assertEquals(1, services.allocations.forMonth("demo", 2026, month).size)
         assertEquals(0, server.requestCount)
@@ -122,6 +125,7 @@ class PennyServicesConnectedTest {
         assertTrue(services.profileImages is HttpProfileImages)
         assertTrue(services.courses is HttpCourseContent)
         assertTrue(services.mcq is McqService)
+        assertTrue(services.stocks is HttpStockMarket)
         // Loaded for the signed-in account, never the demo journey.
         val deadline = System.currentTimeMillis() + 5_000
         while (services.learn.state.value.coins != 315 && System.currentTimeMillis() < deadline) Thread.sleep(10)
@@ -130,13 +134,15 @@ class PennyServicesConnectedTest {
     }
 
     @Test
-    fun `B6 lessons and questions are fetched as the signed-in account`() = runBlocking<Unit> {
+    fun `B6 lessons and questions and B7 market data are fetched as the signed-in account`() = runBlocking<Unit> {
         route()
         val services = PennyServices.forApiUrl(server.url("/").toString(), { InMemorySessionStore(session) }, today)
         services.courses.subfolders()
         runCatching { services.mcq.fetchQuestions("setting_financial_goals") }
+        runCatching { services.stocks.live("AAPL") }
         val seen = requests().filter { it.path != "/learn/me" }
-        assertEquals(listOf("/subfolder", "/generate_questions/setting_financial_goals?num_question=5"), seen.map { it.path })
+        assertEquals(listOf("/subfolder", "/generate_questions/setting_financial_goals?num_question=5", "/stocks/live?ticker=AAPL"),
+            seen.map { it.path })
         assertTrue(seen.all { it.getHeader("Authorization") == "Bearer tok-1" })
     }
 
