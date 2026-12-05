@@ -189,4 +189,30 @@ class AiE2eTest {
         assertEquals(85_000.0, asked.single().second.plan.income, 0.0)
         assertTrue(asked.single().second.txCount > 0)
     }
+
+    /** OC review of the fix above: a month that never loads ends in Retry, not an endless wait. */
+    @Test
+    fun aQuestionWaitingForAMonthThatNeverLoadsOffersRetry() {
+        val defaults = PennyServices.fakes(signedIn = true)
+        val never: (String) -> com.penny.app.core.ExpenseApi = { user ->
+            object : com.penny.app.core.ExpenseApi by defaults.expenses(user) {
+                override suspend fun getExpenses(year: Int?, month: String?): kotlinx.serialization.json.JsonObject =
+                    kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        val services = PennyServices(
+            auth = defaults.auth, users = defaults.users, prefs = defaults.prefs,
+            profileImages = defaults.profileImages, expenses = never,
+            meta = defaults.meta, allocations = defaults.allocations, learn = defaults.learn,
+        )
+        compose.setContent { PennyApp(services) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("home-ai") }
+        compose.onNodeWithTag("home-ai").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("ai-page") }
+        compose.onNodeWithTag("ai-input").performTextInput("How is my budget?")
+        compose.waitForIdle()
+        compose.onNodeWithTag("ai-send").performClick()
+        compose.waitUntil(com.penny.app.ui.CONTEXT_WAIT_MS + 10_000) { compose.onAllNodesWithTagExists("ai-error") }
+        assertTrue(compose.onAllNodesWithTextExists("How is my budget?"))
+    }
 }

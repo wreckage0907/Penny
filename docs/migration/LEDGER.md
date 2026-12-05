@@ -401,6 +401,9 @@ backend migration"). Replaces the legacy `/prof` routes on Firebase Storage:
   `AiE2eTest.aQuestionSentWhileTheMonthIsStillLoadingIsAnsweredOnceItLoads`,
   which holds the expense load until after the send and fails without the
   fix.
+  The wait is bounded (15 s, `CONTEXT_WAIT_MS`): a month that never loads
+  ends in the Retry notice instead of an endless "thinking" (OpenCode
+  review; pinned by `aQuestionWaitingForAMonthThatNeverLoadsOffersRetry`).
 
 ## Feature parity
 
