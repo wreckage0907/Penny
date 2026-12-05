@@ -19,6 +19,7 @@ import com.penny.app.core.StockMarket
 import com.penny.app.core.McqApi
 import com.penny.app.core.McqService
 import com.penny.app.core.HttpCourseContent
+import com.penny.app.core.HttpStockMarket
 import com.penny.app.core.Speech
 import com.penny.app.core.Expense
 import com.penny.app.core.ExpenseApi
@@ -114,9 +115,9 @@ class PennyServices(
          * allocations and the learning journey; B4 Penny AI ([HttpChatModel]);
          * B5 profile pictures ([HttpProfileImages]; [readImage] turns a picked
          * image into the bytes to upload); B6 course lessons
-         * ([HttpCourseContent]) and practice questions ([McqService]). Every
-         * call carries the signed-in user's token. Still a fake: the market.
-         * Nothing is seeded.
+         * ([HttpCourseContent]) and practice questions ([McqService]); B7
+         * market data ([HttpStockMarket]). Every call carries the signed-in
+         * user's token. Nothing is seeded.
          */
         fun connected(
             apiUrl: String,
@@ -149,6 +150,7 @@ class PennyServices(
                 chat = HttpChatModel(base, auth::token, client),
                 courses = HttpCourseContent(base, auth::token, client),
                 mcq = McqService(base, client, auth::token),
+                stocks = HttpStockMarket(base, auth::token, client),
             )
         }
 
