@@ -1,6 +1,6 @@
 # Penny migration playbook — Flutter → native Kotlin
 
-**Temporary document.** This folder (`migration/`) is the working memory of the
+**Temporary document.** This folder (`docs/migration/`) is the working memory of the
 migration. When parity is reached and `mobile/` is deleted, delete this folder
 too. It deliberately is NOT `AGENTS.md`: the migrated repo is a normal app repo
 afterwards.
@@ -39,7 +39,7 @@ api/        (future) openapi.json + shared JSON fixtures for all clients
 ios/        (future) native Swift peer — nothing to build now
 scripts/    env.sh, run.sh, e2e.sh
 .githooks/  pre-commit (auto-installed by android/settings.gradle.kts)
-migration/  this playbook + LEDGER.md
+docs/       migration/ (this playbook + LEDGER.md, temporary) and screenshots/
 ```
 
 ## Frozen decisions (change only with the maintainer's OK)

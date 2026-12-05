@@ -8,11 +8,13 @@ Penny is a personal-finance app. This is a monorepo of self-contained components
 - `mobile/` — the original Flutter app. **Read-only reference** during the
   native migration; deleted once parity is reached.
 - `scripts/`, `.githooks/`, `.github/workflows/` — the verification loop.
+- `docs/` — repo docs: `screenshots/` (permanent) and `migration/` (temporary;
+  deleted with `mobile/`).
 
 ## Migration in progress (temporary section — remove when `mobile/` is deleted)
 
-All app work follows `migration/PLAYBOOK.md` (the loop) and tracks parity in
-`migration/LEDGER.md`. Session-handoff notes live in gitignored `plan_*` files
+All app work follows `docs/migration/PLAYBOOK.md` (the loop) and tracks parity in
+`docs/migration/LEDGER.md`. Session-handoff notes live in gitignored `plan_*` files
 at the repo root — read `plan_migration.md` first if it exists.
 
 ## Setup (once per clone)
@@ -60,6 +62,9 @@ at the repo root — read `plan_migration.md` first if it exists.
 - PR body: behaviour changed (with source references), a Tests paragraph, a
   screenshot for user-visible changes, quirks preserved / bugs deferred, and a
   "Needs your eye" section for ask-first areas.
+- Screenshots live in `docs/screenshots/` (committed with the PR). Link them in
+  PR bodies pinned to a commit SHA (`blob/<sha>/docs/screenshots/x.png?raw=true`),
+  never a branch name: branches are deleted after merge and the image breaks.
 
 ## Ask the maintainer first
 
