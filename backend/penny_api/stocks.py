@@ -16,7 +16,8 @@ exchange's local time, prices always JSON floats, an unknown ticker `{}`.
   midnight), adjusted for splits and dividends (yfinance's `auto_adjust`).
 
 Changed (LEDGER "B7 decisions"): a signed-in token is required; a bad date
-is 400 `invalid-date` (a 500 before), and a missing `start_date` means
+is 400 `invalid-date` (a 500 before), a span over ten years is 400
+`range-too-long`, and a missing `start_date` means
 yesterday as the legacy code intended (it crashed); a bar Yahoo has no
 close for is left out (NaN made the legacy JSON response fail); when Yahoo
 can't be reached the answer is 502 `market-unavailable` (yfinance printed
@@ -51,6 +52,8 @@ LIVE_TTL_SECONDS = 60
 HISTORICAL_TTL_SECONDS = 15 * 60
 CACHE_ENTRIES = 512
 EARLIEST, LATEST = date(1970, 1, 2), date(2100, 1, 1)
+# The app's widest range is 3Y; a span far beyond it would build (and cache) a huge answer.
+MAX_SPAN_DAYS = 3660
 
 # (ticker, query params) → (HTTP status, JSON body or {}); raises when Yahoo is unreachable.
 Transport = Callable[[str, dict], Tuple[int, dict]]
@@ -232,6 +235,8 @@ def build_router(me_dependency, transport: Optional[Transport],
         else:
             start = _day(start_date)
             end = _day(end_date) if end_date is not None else today
+        if (end - start).days > MAX_SPAN_DAYS:
+            raise HTTPException(400, "range-too-long")
         if not TICKER.match(ticker) or start >= end:
             return {}
         # The exchange's calendar dates: ask a day either side in UTC, keep [start, end) locally.

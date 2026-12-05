@@ -1,7 +1,7 @@
 """B7: market data on /stocks (backend/penny_api/stocks.py), against a scripted Yahoo."""
 import json
 from contextlib import ExitStack
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -261,3 +261,19 @@ def test_the_real_transport_asks_yahoos_chart_api_for_the_escaped_symbol(monkeyp
     assert seen["params"] == {"interval": "1m", "range": "1d"}
     assert seen["timeout"] == stocks.UPSTREAM_TIMEOUT_SECONDS
     assert json.dumps(seen["agent"])  # a generic client name, nothing about the user
+
+
+def test_a_span_over_ten_years_is_refused_before_asking_yahoo(market, yahoo):
+    """OC review (PR #35, Low): 1970..2100 built and cached a huge answer."""
+    yahoo.reply = lambda t, p: chart([ts("2026-12-04 09:30")], [1.0])
+    c = market("ana")
+    r = c.get("/stocks/historical", params={"ticker": "AAPL", "start_date": "1970-01-02", "end_date": "2100-01-01"})
+    assert (r.status_code, r.json()) == (400, {"detail": "range-too-long"})
+    assert yahoo.calls == []
+    # The app's widest range (3Y) and up to ten years are fine.
+    end = date(2026, 12, 5)
+    widest = end - timedelta(days=stocks.MAX_SPAN_DAYS)
+    for start in (date(2023, 12, 5), widest):
+        assert c.get("/stocks/historical", params={"ticker": "AAPL", "start_date": str(start), "end_date": str(end)}).status_code == 200
+    too_wide = widest - timedelta(days=1)
+    assert c.get("/stocks/historical", params={"ticker": "AAPL", "start_date": str(too_wide), "end_date": str(end)}).status_code == 400

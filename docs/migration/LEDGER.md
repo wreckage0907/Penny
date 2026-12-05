@@ -491,6 +491,14 @@ Replaces the legacy `routers/livestock.py` market routes:
   (pinned by `StockMarketMainThreadTest`), query values encoded (`^NSEI` →
   `%5ENSEI`; Flutter sent them raw). The price card stays hard-coded
   ($387, …): a Flutter quirk the parity port keeps; only the chart is live.
+- **Review (PR #35, OpenCode round 1, two Lows):**
+  - A historical span over ten years is 400 `range-too-long`, refused
+    before asking Yahoo (1970..2100 built and cached a huge answer). The
+    app's widest range is 3Y.
+  - Accepted, not changed: on a DST fall-back day the repeated wall-clock
+    hour's minute keys would collide. The legacy yfinance `strftime` keys
+    did the same, the app parses exactly this key format, and no exchange
+    the app shows trades in that hour (regular session only; NSE has no DST).
 - **Live (emulator → uvicorn → Yahoo):** the Market page charted AAPL's 391
   real minute bars of the last session and a year of daily closes on 1Y;
   ^NSEI's week came back on IST dates; an unknown symbol answered `{}`.
