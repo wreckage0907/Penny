@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -20,8 +22,16 @@ android {
     }
 
     buildTypes {
+        // Backend slice 1: blank = all-fake demo world (CI, e2e); set
+        // `penny.apiUrl` in local.properties or -Ppenny.apiUrl=… to connect
+        // a DEBUG build's expenses + income to backend/penny_api. Release
+        // builds never pick up a developer's local URL.
+        debug {
+            buildConfigField("String", "PENNY_API_URL", "\"${pennyApiUrl()}\"")
+        }
         release {
             isMinifyEnabled = false
+            buildConfigField("String", "PENNY_API_URL", "\"\"")
         }
     }
 
@@ -36,7 +46,19 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
+}
+
+fun pennyApiUrl(): String {
+    val local = Properties()
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { local.load(it) }
+    val url = ((findProperty("penny.apiUrl") as String?) ?: local.getProperty("penny.apiUrl", "")).trim()
+    require(url.isEmpty() || Regex("""https?://[^\s"\\]+""").matches(url)) {
+        "penny.apiUrl must be blank or an http(s) URL without spaces, quotes or backslashes, got '$url'"
+    }
+    return url
 }
 
 dependencies {
@@ -69,4 +91,6 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
+    // Backend slice 1: main-safety of ExpenseService on a real device.
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

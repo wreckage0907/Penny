@@ -97,20 +97,20 @@ class ExpenseUrlsTest {
     }
 
     @Test
-    fun `deleteExpense interpolates raw, so ampersands inject params`() {
-        // expense_service.dart:156 — no encoding; Dart Uri.parse then splits
-        // on the injected '&'. The builder must not "helpfully" encode.
+    fun `deleteExpense encodes its query values, so ampersands stay inside them`() {
+        // Backend slice 1 decision (LEDGER): expense_service.dart:156 was raw
+        // interpolation; v2.1 categories like "Food & Dining" split the query.
         assertEquals(
-            "$base/expenses/$user?year=2026&month=May&category=Food&name=a&b=c",
-            ExpenseUrls.deleteExpense(base, user, 2026, "May", "Food", "a&b=c"),
+            "$base/expenses/$user?year=2026&month=May&category=Food+%26+Dining&name=a%26b%3Dc",
+            ExpenseUrls.deleteExpense(base, user, 2026, "May", "Food & Dining", "a&b=c"),
         )
     }
 
     @Test
-    fun `deleteExpense keeps spaces raw for the parse stage`() {
+    fun `deleteExpense encodes spaces, hashes and non-ascii like Dart encodeQueryComponent`() {
         assertEquals(
-            "$base/expenses/$user?year=2026&month=May&category=Fast Food&name=Cola Zero",
-            ExpenseUrls.deleteExpense(base, user, 2026, "May", "Fast Food", "Cola Zero"),
+            "$base/expenses/$user?year=2026&month=May&category=Fast+Food&name=Caf%C3%A9+%231+%2B+50%25",
+            ExpenseUrls.deleteExpense(base, user, 2026, "May", "Fast Food", "Café #1 + 50%"),
         )
     }
 }
