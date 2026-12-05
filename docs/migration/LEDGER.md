@@ -69,6 +69,53 @@ implementing for real):**
   the provider decision is still pending (015).
 
 
+## Real stack: FastAPI + Postgres (maintainer decision 2026-12-05)
+
+The maintainer chose **FastAPI + Postgres** over Firebase or Supabase. The new
+API lives in `backend/penny_api/` (SQLAlchemy 2 + psycopg 3, local Postgres
+via `backend/penny_api/docker-compose.yml`). The legacy Firebase app
+(`backend/main.py`, `routers/`) is left untouched until every surface is
+ported. Existing Firestore data is NOT migrated (no credentials in this
+clone); that is a separate decision if it's ever wanted.
+
+| Slice | Surface | Status | Notes |
+|---|---|---|---|
+| B1 | `/expenses` + `/income` | in progress (PR open) | Wire contract kept response for response; Android connects when `penny.apiUrl` is set |
+| B2 | Auth + users (sign-up/login, user profile doc, delete-user cascade) | not started | ASK-FIRST: token design. Today `user_id` is trusted from the URL, as in the legacy API |
+| B3+ | TransactionMeta, AllocationStore, LearnStore, profile images, MCQ, stocks | not started | Seams listed under "New seams a real backend must fill" above |
+| — | Chat provider | deferred | Mocked (`FakeChatModel`) by maintainer instruction |
+
+**B1 decisions:**
+- **Contract preserved.** Paths, bodies, status codes, `"404: …"` details sent
+  as 400, float/int spelling, truthy filters, lying-200 delete, PUT-income
+  adds via a query param. Pinned by `backend/penny_api/tests` (23 tests,
+  run on SQLite and Postgres). The existing Kotlin `ExpenseService` works
+  unchanged.
+- **Divergence: unexpected errors are 500.** The legacy blanket `except`
+  re-raised every exception, including internal ones, as 400 echoing
+  `str(e)`. Clients treat any non-200 the same way.
+- **Divergence: ordering.** Keys come back in row-id (insertion) order, as
+  in the Android fake. Edge case: deleting or moving a month's EARLIEST
+  expense can move that month after a later one in an unfiltered GET. The
+  app always filters by year+month.
+- **Dropped legacy failure modes** that came from Firestore document
+  sharing, not from the contract: the POST KeyError on a month without
+  `categories`, and the GET /income crash on livestock's `"user"` sibling.
+- **Bug fix (Android): the DELETE query is now encoded.** The raw
+  interpolation (`expense_service.dart:156`, kept as a 002 quirk) split on
+  the `&` in v2.1 category names ("Food & Dining", "Rent & Utilities",
+  "Transport & Metro"). Every delete failed with `404: Category not found.`,
+  and "Expense saved · Undo" silently did nothing (it deletes and swallows
+  the error). Found by the live run against Postgres; the fakes never
+  build URLs. `ExpenseUrls.deleteExpense` now uses
+  `encodeQueryComponent` for month/category/name. The 002 goldens were rewritten to
+  the new behaviour. PUT/GET month stay raw (English month names only).
+- **Debug-only cleartext** to 10.0.2.2/localhost/127.0.0.1
+  (`src/debug` network security config). Release stays HTTPS-only.
+- Connected mode keeps every other seam on the demo world's fakes (sign in
+  as demo@penny.app / penny123 → username `demo`). It seeds nothing locally,
+  so TransactionMeta (day, subcategory, payment) is lost on restart until B3.
+
 ## Feature parity
 
 | Feature | Flutter source (`mobile/lib/`) | Native status | Chunk / PR | Notes |

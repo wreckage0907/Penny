@@ -4,7 +4,9 @@ Penny is a personal-finance app. This is a monorepo of self-contained components
 
 - `android/` — native Kotlin app (Jetpack Compose). The product going forward.
   **Open this directory in Android Studio, not the repo root.**
-- `backend/` — Python FastAPI + Firebase (Firestore / Cloud Storage).
+- `backend/` — Python FastAPI. The legacy Firebase app (`main.py`, `routers/`) is
+  being replaced, one surface at a time, by `backend/penny_api/` (FastAPI + Postgres;
+  see its README).
 - `mobile/` — the original Flutter app. **Read-only reference** during the
   native migration; deleted once parity is reached.
 - `scripts/`, `.githooks/`, `.github/workflows/` — the verification loop.
@@ -33,6 +35,8 @@ at the repo root — read `plan_migration.md` first if it exists.
 | Build + install + launch on emulator | `scripts/run.sh` |
 | E2E on emulator (the suite CI runs) | `scripts/e2e.sh` |
 | One e2e class | `scripts/e2e.sh -Pandroid.testInstrumentationRunnerArguments.class=<fqcn>` |
+| Penny API tests (from `backend/`) | `penny_api/.venv/bin/python -m pytest penny_api` |
+| Run the Penny API locally | see `backend/penny_api/README.md` |
 | CI status after pushing | `gh run list` / `gh run watch` |
 
 ## Code quality — non-negotiable
