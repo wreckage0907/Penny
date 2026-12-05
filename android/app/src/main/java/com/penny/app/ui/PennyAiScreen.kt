@@ -178,6 +178,8 @@ fun PennyAiScreen(services: PennyServices, navigate: (String) -> Unit) {
                     Allocation(AllocationKind.GOAL, "Emergency Fund", proposal.amount, today.year, month),
                 )
                 true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e // the screen left; not a failure the card should show
             } catch (e: Exception) {
                 false
             }

@@ -135,7 +135,7 @@ class PennyServices(
                 expenses = expenses,
                 meta = HttpTransactionMeta(base, auth::token, client),
                 allocations = HttpAllocationStore(base, auth::token, client),
-                learn = HttpLearnStore(base, auth::token, auth.state, scope, client),
+                learn = HttpLearnStore(base, auth::credentials, auth.state, scope, client),
             )
         }
 

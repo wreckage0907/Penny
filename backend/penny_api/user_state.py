@@ -114,7 +114,13 @@ def build_router(session_dependency, owner_dependency, me_dependency, writer_dep
 
     @router.put("/learn/me")
     def put_learn_state(body: LearnState, user: UserRow = Depends(writer_dependency), db: Session = db_dep):
-        if len(json.dumps(body.state)) > MAX_LEARN_STATE_BYTES:
+        try:
+            # Postgres JSONB refuses NaN/Infinity (a 500 at insert); refuse
+            # them here on every backend. Absurd nesting is refused too.
+            stored = json.dumps(body.state, allow_nan=False, ensure_ascii=False).encode()
+        except (ValueError, RecursionError):
+            raise HTTPException(422, "learn-state-not-json")
+        if len(stored) > MAX_LEARN_STATE_BYTES:  # UTF-8 bytes, as stored
             raise HTTPException(413, "learn-state-too-large")
         insert = _insert(db)(LearnStateRow).values(uid=user.uid, state=body.state)
         db.execute(insert.on_conflict_do_update(

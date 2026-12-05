@@ -51,7 +51,9 @@ object ProfileFlows {
         username: String?,
     ): Outcome = try {
         val user = (auth.state.value as? AuthState.SignedIn)?.user
-        if (user == null || username == null) throw AuthFailure("Exception: No user currently signed in")
+        // An empty username (Profile still loading it) is no username: the
+        // directory must never be asked to delete "" (PR #31, see LEDGER).
+        if (user == null || username.isNullOrEmpty()) throw AuthFailure("Exception: No user currently signed in")
         if (!directory.deleteUser(username)) throw AuthFailure("Exception: Failed to delete account on server")
         directory.deleteCustomClaims(user.uid)
         auth.deleteCurrentUser()

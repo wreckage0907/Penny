@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Profile Settings / Edit Profile flows (profile_settings.dart, edit_profile.dart) on the fakes. */
@@ -80,6 +81,20 @@ class ProfileFlowsTest {
             ProfileFlows.deleteAccount(w.auth, w.dir, w.prefs, "nobody"))
         assertEquals(ProfileFlows.Outcome.Failed("An error occurred while deleting account: Exception: No user currently signed in"),
             ProfileFlows.deleteAccount(w.auth, w.dir, w.prefs, null))
+    }
+
+    /** PR #31: Delete tapped before Profile loaded the username passed "". */
+    @Test
+    fun `an empty username deletes nothing`() = runBlocking<Unit> {
+        val w = World()
+        val asked = mutableListOf<String>()
+        val recording = object : UserDirectory by w.dir {
+            override suspend fun deleteUser(username: String): Boolean { asked += username; return true }
+        }
+        assertEquals(ProfileFlows.Outcome.Failed("An error occurred while deleting account: Exception: No user currently signed in"),
+            ProfileFlows.deleteAccount(w.auth, recording, w.prefs, ""))
+        assertEquals(emptyList<String>(), asked)
+        assertTrue(w.auth.state.value is AuthState.SignedIn)
     }
 
     @Test

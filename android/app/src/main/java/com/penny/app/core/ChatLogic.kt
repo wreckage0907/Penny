@@ -135,7 +135,8 @@ object ChatLogic {
 
     enum class Author { USER, PENNY }
 
-    data class Proposal(val amount: Double, val fromLabel: String, val toLabel: String)
+    /** [id] tells two otherwise identical cards apart ([onProposal] assigns it). */
+    data class Proposal(val amount: Double, val fromLabel: String, val toLabel: String, val id: Int = 0)
 
     /**
      * [recording]: the proposal's Confirm is in flight (further taps do
@@ -174,7 +175,8 @@ object ChatLogic {
 
     /** A proposal always starts its own bubble (it renders as an action card). */
     fun onProposal(messages: List<Message>, proposal: Proposal): List<Message> =
-        listOf(Message(Author.PENNY, "", proposal)) + messages
+        // The thread only grows, so its length is unique among its cards.
+        listOf(Message(Author.PENNY, "", proposal.copy(id = messages.size))) + messages
 
     /**
      * Confirm tapped: null when [proposal]'s card is gone or already

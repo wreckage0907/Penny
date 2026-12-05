@@ -188,9 +188,14 @@ class HttpAllocationStore(
     }
 }
 
-/** The wire form of [LearnState] (`/learn/me` stores it whole). */
+/**
+ * The wire form of [LearnState] (`/learn/me` stores it whole). Decoding is
+ * strict: a stored journey with fields this app doesn't know (a newer
+ * format) is unreadable, never silently read as an empty journey that the
+ * next change would then save over the real one.
+ */
 object LearnStateJson {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json
 
     fun encode(state: LearnState): JsonObject = json.encodeToJsonElement(LearnState.serializer(), state).jsonObject
 
@@ -198,10 +203,8 @@ object LearnStateJson {
     fun decode(stored: JsonObject): LearnState? =
         try {
             json.decodeFromJsonElement(LearnState.serializer(), stored)
-        } catch (e: SerializationException) {
-            null
-        } catch (e: IllegalArgumentException) {
-            null // e.g. a malformed date
+        } catch (e: Exception) {
+            null // SerializationException, a malformed date (DateTimeParseException), …
         }
 }
 
@@ -216,10 +219,15 @@ object LearnStateJson {
  * never saved over the account's real progress; the next change retries
  * the load first. A failed save is retried by the next change (each save
  * sends the whole state). Two devices: the last save wins.
+ *
+ * Every request goes out with [credentials] read once, as a (uid, token)
+ * pair, and only when that uid is the account whose journey is shown: a
+ * token that already belongs to the next account (before this store has
+ * seen the sign-in) never carries the previous account's journey.
  */
 class HttpLearnStore(
     private val baseUrl: String,
-    private val token: () -> String?,
+    private val credentials: () -> Pair<String, String>?,
     auth: StateFlow<AuthState>,
     scope: CoroutineScope,
     private val client: OkHttpClient = pennyHttpClient(),
@@ -244,8 +252,9 @@ class HttpLearnStore(
                     session += 1
                     account = uid
                     loaded = false
+                    loadedEmpty = false
                     _state.value = LearnState()
-                    if (uid != null) loadLocked()
+                    if (uid != null) loadLocked(uid, credentials())
                 }
             }
         }
@@ -254,23 +263,26 @@ class HttpLearnStore(
     override suspend fun set(state: LearnState) {
         val mySession = session
         val basedOnLoaded = loaded
+        val creds = credentials()
         lock.withLock {
-            if (mySession != session || account == null) return
+            val uid = account
+            if (mySession != session || uid == null || creds?.first != uid) return
             if (!basedOnLoaded) {
-                if (!loaded) loadLocked()
+                if (!loaded) loadLocked(uid, creds)
                 when {
                     !loaded -> { _state.value = state; return } // still unreachable: on screen only
                     !loadedEmpty -> return // the account's real journey replaced the placeholder
                 }
             }
             _state.value = state
-            save(state)
+            save(state, creds.second)
         }
     }
 
-    private suspend fun loadLocked() {
+    private suspend fun loadLocked(uid: String, creds: Pair<String, String>?) {
+        if (creds?.first != uid) return // the token is not this account's (yet)
         val reply = try {
-            client.send(Request.Builder().url("$baseUrl/learn/me").bearer(token()).build())
+            client.send(Request.Builder().url("$baseUrl/learn/me").bearer(creds.second).build())
         } catch (e: IOException) {
             return
         }
@@ -291,10 +303,10 @@ class HttpLearnStore(
         loaded = true
     }
 
-    private suspend fun save(state: LearnState) {
+    private suspend fun save(state: LearnState, token: String) {
         val body = buildJsonObject { put("state", LearnStateJson.encode(state)) }
         try {
-            client.send(Request.Builder().url("$baseUrl/learn/me").bearer(token()).jsonBody("PUT", body).build())
+            client.send(Request.Builder().url("$baseUrl/learn/me").bearer(token).jsonBody("PUT", body).build())
         } catch (e: IOException) {
             // Kept on screen; the next change saves the whole state again.
         }

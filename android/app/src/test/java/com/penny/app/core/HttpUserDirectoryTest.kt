@@ -135,6 +135,13 @@ class HttpUserDirectoryTest {
     }
 
     @Test
+    fun `deleteUser never sends a name that can't be a username`() = runBlocking<Unit> {
+        // DELETE /onboarding/ would 404, which counts as "already deleted".
+        for (bad in listOf("", ".", "..", "a/b")) assertFalse(bad, directory().deleteUser(bad))
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
     fun `a retried account deletion gets past a profile an earlier attempt already removed`() = runBlocking<Unit> {
         reply(404, """{"detail":"User not found"}""")
         assertTrue(directory().deleteUser("ana"))

@@ -166,6 +166,9 @@ class ConnectedAuthE2eTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTagExists("nav-profile") }
         compose.onNodeWithTag("nav-profile").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("profile-page") }
+        // As a user would: once Profile shows who is signed in (an earlier tap
+        // has no username yet and deletes nothing, ProfileFlowsTest).
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextExists("@ana", substring = true) }
         compose.onNodeWithTag("profile-delete").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("delete-account-modal") }
         compose.onNodeWithTag("delete-password-input").performTextInput("penny123")

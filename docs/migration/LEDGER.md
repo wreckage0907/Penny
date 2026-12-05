@@ -279,6 +279,28 @@ none of it, so there is no wire contract to keep:
 - **Deletion:** `DELETE /onboarding` and `DELETE /auth/me` remove all
   three. Rows carry owner FKs (cascade), and writes share-lock the account
   like B2's data routes. Years are limited to 1–9999 on these routes.
+- **Review fixes (PR #31, OpenCode round 1):**
+  - The stored journey is decoded strictly, and any failure (including a
+    malformed date, which used to escape and kill the sign-in watcher)
+    makes it unreadable, so it is never overwritten. Unknown fields count
+    as unreadable rather than as an empty journey.
+  - Learn requests use the auth service's (uid, token) pair read
+    together, and only for the account whose journey is shown, so a token
+    that already belongs to the next account never carries the previous
+    journey.
+  - `/learn/me` refuses NaN/Infinity with 422 (Postgres JSONB gave a 500)
+    and caps UTF-8 bytes, not escaped ASCII.
+  - Proposal cards carry an id, so two identical proposals are two cards.
+  - The confirm handler rethrows cancellation.
+- **Bug fix (B2, found by the intermittent e2e failure):** Profile loads the
+  username asynchronously, so a Delete tapped before it arrived passed `""`.
+  `DELETE /onboarding/` 404'd, which `deleteUser` counts as "already gone",
+  and the flow went on to delete the claims and the account. Now
+  `ProfileFlows.deleteAccount` treats an empty username as no username,
+  and `HttpUserDirectory.deleteUser` never sends an invalid one (JVM tests
+  fail without either fix). The modal's post-deletion navigation runs on
+  Main, like the B2 login fix. `ConnectedAuthE2eTest` waits for the
+  username to show before tapping Delete, as a user would.
 
 ## Feature parity
 

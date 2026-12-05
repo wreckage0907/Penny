@@ -214,3 +214,20 @@ def test_b3_rows_need_a_live_account_on_every_backend(engine, app, row):
 @pytest.mark.parametrize("params", [{"year": 0, "month": "May"}, {"year": 2024}, {"month": "May"}, {"year": "x", "month": "May"}])
 def test_month_reads_need_a_valid_year_and_month(make_client, path, params):
     assert make_client("ana").get(path, params=params).status_code == 422
+
+
+@pytest.mark.parametrize("leaf", ["NaN", "Infinity", "-Infinity"])
+def test_a_learning_state_with_non_finite_numbers_is_refused_not_a_500(make_client, leaf):
+    # Python clients can send these (JSON can't); Postgres JSONB would refuse them at insert.
+    ana = make_client("ana")
+    r = ana.put("/learn/me", content=f'{{"state": {{"coins": 1, "x": {leaf}}}}}',
+                headers={"Content-Type": "application/json"})
+    assert r.status_code == 422 and r.json() == {"detail": "learn-state-not-json"}, r.text
+    assert ana.get("/learn/me").json() == {"state": None}
+
+
+def test_the_size_cap_counts_utf8_bytes_not_escaped_ascii(make_client):
+    ana = make_client("ana")
+    state = {"note": "é" * 30_000}  # 60 KB in UTF-8, 180 KB as \\u-escaped ASCII
+    assert ana.put("/learn/me", json={"state": state}).status_code == 200
+    assert ana.get("/learn/me").json() == {"state": state}

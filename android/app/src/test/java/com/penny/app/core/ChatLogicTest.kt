@@ -193,6 +193,19 @@ class ChatProposalRecordingTest {
     }
 
     @Test
+    fun `two identical proposals are two cards - confirming one leaves the other`() {
+        val twice = ChatLogic.onProposal(ChatLogic.onProposal(emptyList(), proposal), proposal)
+        val (newer, older) = twice.map { it.proposal!! }
+        assertTrue(newer != older)
+        val recording = ChatLogic.startRecording(twice, older)!!
+        assertEquals(listOf(false, true), recording.map { it.recording })
+        val done = ChatLogic.recorded(recording, older)
+        assertEquals(newer, done[0].proposal)
+        assertNull(done[1].proposal)
+        assertEquals(listOf(newer), ChatLogic.cancel(done, older).mapNotNull { it.proposal })
+    }
+
+    @Test
     fun `cancel closes the card, but not while its confirm is in flight`() {
         val cancelled = ChatLogic.cancel(thread, proposal)
         assertEquals("Allocation cancelled. No budget change was made.", cancelled[0].text)

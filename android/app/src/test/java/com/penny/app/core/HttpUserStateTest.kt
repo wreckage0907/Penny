@@ -232,7 +232,10 @@ class HttpLearnStoreTest {
         server.shutdown()
     }
 
-    private fun store() = HttpLearnStore(server.url("").toString().trimEnd('/'), { token }, auth, scope)
+    /** The auth service's (uid, token): tokens here are "tok-<uid>". */
+    private fun store() = HttpLearnStore(
+        server.url("").toString().trimEnd('/'), { token?.let { it.removePrefix("tok-") to it } }, auth, scope,
+    )
 
     private fun signIn(uid: String) {
         token = "tok-$uid"
@@ -248,6 +251,52 @@ class HttpLearnStoreTest {
         assertEquals(journey, LearnStateJson.decode(LearnStateJson.encode(journey)))
         assertEquals("2026-12-05", LearnStateJson.encode(journey)["lastActiveDay"].toString().trim('"'))
         assertEquals(LearnState(), LearnStateJson.decode(JsonObject(emptyMap())))
+    }
+
+    @Test
+    fun `a journey in a format this app doesn't know is unreadable, not empty`() {
+        assertEquals(null, LearnStateJson.decode(Json.parseToJsonElement("""{"coins":5,"coinz":7}""").jsonObject))
+        assertEquals(null, LearnStateJson.decode(Json.parseToJsonElement("""{"lastActiveDay":"05/12/2026"}""").jsonObject))
+    }
+
+    @Test
+    fun `a stored journey with a malformed date neither crashes nor is overwritten`() = runBlocking<Unit> {
+        stored["tok-ana"] = """{"coins":240,"lastActiveDay":"05/12/2026"}"""
+        save("bob", LearnState(coins = 15))
+        val store = store()
+        signIn("ana")
+        eventually("the load") { server.requestCount == 1 }
+        store.set(LearnState(coins = 25))
+        assertEquals(emptyList<Pair<String?, JsonObject>>(), puts.toList())
+        // The sign-in watcher survived the bad journey: the next account loads.
+        auth.value = AuthState.SignedOut
+        signIn("bob")
+        eventually("bob's journey") { store.state.value == LearnState(coins = 15) }
+    }
+
+    @Test
+    fun `a journey with fields this app doesn't know is never overwritten`() = runBlocking<Unit> {
+        stored["tok-ana"] = """{"coins":240,"gems":12}"""
+        val store = store()
+        signIn("ana")
+        eventually("the load") { server.requestCount == 1 }
+        store.set(LearnState(coins = 25))
+        assertEquals(emptyList<Pair<String?, JsonObject>>(), puts.toList())
+        assertEquals("""{"coins":240,"gems":12}""", stored["tok-ana"])
+    }
+
+    @Test
+    fun `a change never goes out with the next account's token`() = runBlocking<Unit> {
+        save("ana", journey)
+        save("bob", LearnState(coins = 15))
+        val store = store()
+        signIn("ana")
+        eventually("ana's journey") { store.state.value == journey }
+        // Bob's session is already in the auth service; this store hasn't seen it yet.
+        token = "tok-bob"
+        store.set(journey.copy(coins = 999))
+        assertEquals(emptyList<Pair<String?, JsonObject>>(), puts.toList())
+        assertEquals(LearnStateJson.encode(LearnState(coins = 15)).toString(), stored["tok-bob"])
     }
 
     @Test
