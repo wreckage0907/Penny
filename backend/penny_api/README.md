@@ -9,6 +9,7 @@ one surface at a time. The plan and every decision are in
 | B1 | `/expenses/{user_id}` (POST/GET/PUT/DELETE), `/income/{user_id}` (POST/GET), `PUT /income/{user_id}/{year}/{month}`, `/health` |
 | B2 | `/auth/signup`, `/auth/login`, `/auth/me` (GET/DELETE), `/auth/password`, `/auth/reauthenticate`, `/auth/reset/request`, `/auth/reset/complete`, `/usernames/{username}`, `/onboarding/{username}` (POST/GET/PUT/DELETE), `/set-custom-claims`, `/update-custom-claims/{uid}`, `/delete-custom-claims/{uid}` |
 | B3 | `/meta/{user_id}` (GET `?year&month`, PUT), `/allocations/{user_id}` (GET `?year&month`, POST), `/learn/me` (GET/PUT) |
+| B4 | `POST /chat` (Penny AI on Gemini) |
 
 The B1 routes keep the legacy wire contract response for response, quirks
 included (see `ledger.py`).
@@ -19,8 +20,8 @@ JWTs (`sub` = uid, `ver` = the account's token version, 30-day expiry),
 signed with `PENNY_JWT_SECRET`. A password change, reset or account
 deletion bumps the version, which revokes every older token. `/expenses`,
 `/income`, `/onboarding/{user_id}`, `/meta` and `/allocations` answer only
-the account that owns that username (403 otherwise); `/learn/me` is the
-caller's own account. Login takes an email (case-insensitive) or a
+the account that owns that username (403 otherwise); `/learn/me` and
+`/chat` act for the caller's own account. Login takes an email (case-insensitive) or a
 username. Passwords are hashed with scrypt. In dev, password-reset codes are
 logged on the server (`WARNING: DEV ONLY - password reset code for …`)
 instead of emailed.
@@ -44,6 +45,14 @@ tool yet: `create_all` adds missing tables but never alters existing ones,
 so after a schema change, drop the dev tables first (B1 → B2 added
 `users`, `profiles` and `reset_codes`; B3 added `tx_meta`, `allocations` and
 `learn_states`, and changed nothing else, so `create_all` adds them).
+
+**Penny AI (B4).** `GEMINI_API_KEY` enables `POST /chat`; without it the
+route answers 503 `chat-unavailable` and everything else works. The key
+stays on the server, never in the app. `PENNY_GEMINI_MODEL` overrides the
+model (default `gemini-3.5-flash-lite`). The repo-root `.env` (gitignored)
+can hold the key: `set -a && . ../.env && set +a` before starting uvicorn.
+Each account may ask 20 questions a minute. The question, the thread and
+the month's snapshot are sent to Google's Gemini API.
 
 ## Point the Android app at it
 

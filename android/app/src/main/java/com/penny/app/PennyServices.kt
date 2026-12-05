@@ -26,6 +26,7 @@ import com.penny.app.core.InMemorySessionStore
 import com.penny.app.core.HttpUserDirectory
 import com.penny.app.core.HttpAuthService
 import com.penny.app.core.HttpAllocationStore
+import com.penny.app.core.HttpChatModel
 import com.penny.app.core.HttpLearnStore
 import com.penny.app.core.HttpTransactionMeta
 import kotlinx.coroutines.CoroutineScope
@@ -71,7 +72,7 @@ class PennyServices(
     /** Gallery picker; null = the system photo picker. Returns an image URI or null if cancelled. */
     val pickImage: (suspend () -> String?)? = null,
     val stocks: StockMarket = FakeStockMarket(),
-    /** Penny AI stand-in (provider decision pending, LEDGER 015). */
+    /** Penny AI: the canned fake, or the Penny API's Gemini chat when connected (B4). */
     val chat: ChatModel = FakeChatModel(),
     /** Per-transaction display metadata (day · subcategory · payment). */
     val meta: TransactionMeta = InMemoryTransactionMeta(),
@@ -106,9 +107,9 @@ class PennyServices(
          * B1 expenses + income through the 002 [ExpenseService]; B2 real
          * accounts ([HttpAuthService], session kept in [sessions]) and the
          * onboarding profile ([HttpUserDirectory]); B3 transaction details,
-         * allocations and the learning journey. Every call carries the
-         * signed-in user's token. Still fakes: profile pictures, market,
-         * chat. Nothing is seeded.
+         * allocations and the learning journey; B4 Penny AI ([HttpChatModel]).
+         * Every call carries the signed-in user's token. Still fakes:
+         * profile pictures, market. Nothing is seeded.
          */
         fun connected(
             apiUrl: String,
@@ -136,6 +137,7 @@ class PennyServices(
                 meta = HttpTransactionMeta(base, auth::token, client),
                 allocations = HttpAllocationStore(base, auth::token, client),
                 learn = HttpLearnStore(base, auth::credentials, auth.state, scope, client),
+                chat = HttpChatModel(base, auth::token, client),
             )
         }
 

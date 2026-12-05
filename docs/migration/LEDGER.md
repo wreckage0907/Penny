@@ -82,9 +82,9 @@ clone); that is a separate decision if it's ever wanted.
 |---|---|---|---|
 | B1 | `/expenses` + `/income` | merged (PR #28, 479c74d) | Wire contract kept response for response; Android connects when `penny.apiUrl` is set |
 | B2 | Auth + users (sign-up/login, user profile doc, delete-user cascade) | merged (PR #29, e284de7) | JWT bearer tokens, server-side login; Android `HttpAuthService` + `HttpUserDirectory` |
-| B3 | TransactionMeta, AllocationStore, LearnStore | in review | `/meta`, `/allocations`, `/learn/me`; Android `HttpTransactionMeta`, `HttpAllocationStore`, `HttpLearnStore` |
-| B4+ | Profile images, MCQ, stocks | not started | Seams listed under "New seams a real backend must fill" above |
-| — | Chat provider | deferred | Mocked (`FakeChatModel`) by maintainer instruction |
+| B3 | TransactionMeta, AllocationStore, LearnStore | merged (PR #31, b9cb6cc) | `/meta`, `/allocations`, `/learn/me`; Android `HttpTransactionMeta`, `HttpAllocationStore`, `HttpLearnStore` |
+| B4 | Penny AI chat (Gemini, server-side key) | in review | `POST /chat`; Android `HttpChatModel` |
+| B5+ | Profile images, MCQ, stocks | not started | Seams listed under "New seams a real backend must fill" above |
 
 **B1 decisions:**
 - **Contract preserved.** Paths, bodies, status codes, `"404: …"` details sent
@@ -244,8 +244,8 @@ dev reset codes logged on the server, Google/Phone "not available yet"):
   (`ProfileFlows` needs a username; this only happens after an interrupted
   sign-up, and login now sends them to onboarding).
 - **Not yet ported** (still fakes in connected mode): profile pictures,
-  market, chat. (B3 below ports TransactionMeta, allocations and learning
-  progress.) Firestore users are not migrated.
+  market. (B3 below ports TransactionMeta, allocations and learning
+  progress; B4 ports chat.) Firestore users are not migrated.
 
 **B3 decisions** (maintainer delegated, 2026-12-05: "take the best
 decision"). New behaviour throughout; the Flutter app and legacy API had
@@ -302,6 +302,51 @@ none of it, so there is no wire contract to keep:
   Main, like the B2 login fix. `ConnectedAuthE2eTest` waits for the
   username to show before tapping Delete, as a user would.
 
+**B4 decisions** (maintainer, 2026-12-05: "i have put a free gemini key in
+.env … port it as well"; the rest delegated). This settles 015's provider
+question: **the Gemini key lives only on the server** (`GEMINI_API_KEY`),
+never in the app, unlike the Flutter page that bundled it:
+- **Contract** (`POST /chat`, signed in): `{question, context, history}` →
+  `{parts, proposal}`. `context` is the screen's `AiContext` snapshot (the
+  figures the canned fake already used), so the server needs no extra
+  reads and the answer is grounded in exactly what the user sees. `history`
+  is the thread so far, oldest first, at most 10 turns client-side (20
+  server-side), 4000 characters a turn (`ChatLogic.historyFor`: open action
+  cards and blank bubbles are left out; a decided card's outcome is kept).
+  The question is 1–2000 characters; every figure must be finite (422).
+- **Model:** `gemini-3.5-flash-lite` by default (`PENNY_GEMINI_MODEL`
+  overrides; gemini-2.5-flash is not offered to new keys). JSON mode with a
+  response schema `{reply, proposal: {amount} | null}`, temperature 0.4.
+  The system prompt carries the snapshot with figures written exactly as
+  the app writes them (`_inr` = `Inr.plain`: half-up to paise, en-IN
+  grouping, U+2212 minus), ≤ 120 words, informational-not-advice, and may
+  propose only when the user asks to move money into the emergency fund.
+- **Proposals are policed on the server:** a finite number (not a bool),
+  rounded to whole rupees, > 0 and ≤ the snapshot's unallocated cash
+  (floored), target always "Emergency Fund goal"; anything else drops the
+  proposal and keeps the text. The app drops any proposal it can't read
+  too, and it still needs the user's Confirm (B3's recording flow).
+- **Failures:** no key → 503 `chat-unavailable`; Gemini 429 → 503
+  `chat-busy`; other provider errors, timeouts (40 s), empty or truncated
+  JSON → 502 `chat-failed`; a blocked prompt or SAFETY stop → 200 with a
+  fixed polite refusal; non-JSON text is shown with no proposal; thought
+  parts are skipped. Per-account limit of 20 questions a minute (429
+  `chat-rate-limited`, in memory, per process). On Android every failure
+  throws (`ChatUnavailable` / `IOException`) into the screen's existing
+  Retry notice; the read timeout is 45 s.
+- **Not streamed:** the answer arrives whole as one text event; S06's
+  pending bubble covers the wait (about 1–4 s live).
+- **Privacy:** the month snapshot (income, spending totals, plan figures,
+  no transaction names) and the thread are sent to Google's Gemini API.
+- **Kept:** the demo build (no `penny.apiUrl`) still uses `FakeChatModel`;
+  the screen's Retry still re-sends the last message as a new bubble (015).
+- **Review fixes (PR #32, OpenCode round 1, all Low):**
+  - `_inr` works at any finite magnitude: the 28-digit Decimal context made
+    every chat 502 once a figure reached ₹10²⁶.
+  - The app checks the server's rules on a proposal again (target
+    "Emergency Fund goal", at most the snapshot's whole unallocated rupees).
+  - A JSON answer with a blank reply is a 502, not raw JSON shown as text.
+
 ## Feature parity
 
 | Feature | Flutter source (`mobile/lib/`) | Native status | Chunk / PR | Notes |
@@ -315,7 +360,7 @@ none of it, so there is no wire contract to keep:
 | Lesson markdown + TTS cleaner | `Pages/coursePage/lesson_page.dart:53-66` | merged | 004 / PR #13 (34d8503) | `LessonText.cleanMarkdownText`; 112 Dart-executed goldens; Dart `\s`/`.`/multiline-`^`/trim sets reproduced exactly |
 | Auth (login/signup/onboarding) | `Services/auth.dart`, `Pages/login/*`, `Pages/home/onboarding_page.dart` | verified on FAKES (e2e + visual) | 007 | Screens + `AuthFlows` on `FakeAuthService` / `FakeUserDirectory` / `InMemoryUserPrefs`; real auth stack pending maintainer decision; image upload not mimicked |
 | Home (greeting, news carousel, grid) | `Pages/home/home.dart` | verified on FAKES (e2e + visual) | 008 | `HomeLogic` + `HomeScreen`; news = bundled `finance.json` (20 articles, 20 pages); avatar via `ProfileImages` seam (fake: no pictures) |
-| Chatbot (Gemini) | `Pages/chatbot/chatbot_page.dart` | verified on FAKES (e2e + visual) | 015 | `ChatLogic` + `ChatbotScreen` on a `ChatModel` seam (fake canned replies); real provider = maintainer security decision (Flutter bundles the Gemini key) |
+| Chatbot (Gemini) | `Pages/chatbot/chatbot_page.dart` | verified on FAKES (e2e + visual); connected to Gemini via the Penny API (B4) | 015, B4 | `ChatLogic` + `PennyAiScreen` on a `ChatModel` seam; `HttpChatModel` → `POST /chat` with the key server-side (Flutter bundled it in the app) |
 | Stock emulator | `Pages/stocks/stock_profile.dart` | verified on FAKES (e2e + visual) | 014 | `StockLogic` + `StockScreen`; local-only trading kept; market = `StockMarket` seam with a deterministic synthetic fake (real: yfinance via /stocks/live, /historical) |
 | Profile settings / edit profile | `Pages/home/profile_settings.dart`, `edit_profile.dart` | verified on FAKES (e2e + visual) | 012 | `ProfileFlows` + screens; picture via system photo picker → `ProfileImages` PUT/DELETE; Firebase error texts mimicked (unverified) |
 

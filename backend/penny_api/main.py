@@ -7,7 +7,8 @@ Run locally (from `backend/`):
 Slice B1 serves `/expenses` and `/income`; B2 adds accounts (`/auth/*`),
 the onboarding profile and custom claims, and requires the owner's token on
 B1's routes; B3 adds transaction details, allocations and learning progress
-(`/meta`, `/allocations`, `/learn/me`). The legacy Firebase app keeps serving everything else.
+(`/meta`, `/allocations`, `/learn/me`); B4 adds Penny AI (`/chat`, Gemini,
+`GEMINI_API_KEY` on the server only). The legacy Firebase app keeps serving everything else.
 
 `PENNY_JWT_SECRET` (32+ characters) signs the tokens; the app refuses to
 start without it.
@@ -31,7 +32,7 @@ from .db import Database, make_engine
 from .ledger import build_router
 from .models import OWNER_FKS, Base
 from .security import Tokens
-from . import user_state
+from . import chat, user_state
 
 log = logging.getLogger("uvicorn.error")
 
@@ -41,6 +42,8 @@ def create_app(
     jwt_secret: Optional[str] = None,
     clock: Callable[[], float] = time.time,
     send_reset_code: Callable[[str, str], None] = log_reset_code,
+    chat_transport: Optional[chat.Transport] = None,
+    chat_model: str = "",
 ) -> FastAPI:
     database = Database(engine or make_engine())
     secret = jwt_secret or os.getenv("PENNY_JWT_SECRET", "")
@@ -60,6 +63,11 @@ def create_app(
     app.include_router(accounts)
     app.include_router(build_router(database.session, require_owner))
     app.include_router(user_state.build_router(database.session, require_owner, current_user, current_writer))
+    # B4: Penny AI. GEMINI_API_KEY unset = /chat answers 503 chat-unavailable.
+    if chat_transport is None:
+        chat_transport, env_model = chat.transport_from_env()
+        chat_model = chat_model or env_model
+    app.include_router(chat.build_router(current_user, chat_transport, chat_model or chat.DEFAULT_MODEL, clock))
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError):

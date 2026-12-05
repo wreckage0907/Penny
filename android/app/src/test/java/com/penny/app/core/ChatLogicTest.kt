@@ -146,6 +146,12 @@ class ChatLogicTest {
         assertEquals("Unallocated cash · ₹36,550", proposal.fromLabel)
         assertEquals("Emergency Fund goal", proposal.toLabel)
     }
+
+    @Test
+    fun `a model without history support still answers when given history`() = runBlocking<Unit> {
+        val events = FakeChatModel(chunkDelayMs = 0).reply("How is my budget?", demoContext(), listOf(ChatTurn(true, "hi"))).toList()
+        assertEquals(FakeChatModel(chunkDelayMs = 0).reply("How is my budget?", demoContext()).toList(), events)
+    }
 }
 
 /**
@@ -213,4 +219,43 @@ class ChatProposalRecordingTest {
         val recording = ChatLogic.startRecording(thread, proposal)!!
         assertEquals(recording, ChatLogic.cancel(recording, proposal))
     }
+
+    // --- Backend slice B4: the thread a reply is grounded in ------------------
+
+    @Test
+    fun `history is the thread oldest first, without open cards, blank bubbles or padding`() {
+        val card = ChatLogic.Proposal(2_150.0, "Unallocated cash · ₹36,550", "Emergency Fund goal")
+        var thread = ChatLogic.send(emptyList(), "How is my budget?")
+        thread = ChatLogic.onTextEvent(thread, listOf("You retained ₹53,550."))
+        thread = ChatLogic.send(thread, "Move it to my emergency fund")
+        thread = ChatLogic.onTextEvent(thread, listOf("Assumption you can edit."))
+        thread = ChatLogic.onProposal(thread, card)
+        thread = listOf(ChatLogic.Message(ChatLogic.Author.PENNY, "   ")) + thread
+        assertEquals(
+            listOf(
+                ChatTurn(true, "How is my budget?"),
+                // partsText's leading space is not part of what was said.
+                ChatTurn(false, "You retained ₹53,550."),
+                ChatTurn(true, "Move it to my emergency fund"),
+                ChatTurn(false, "Assumption you can edit."),
+            ),
+            ChatLogic.historyFor(thread),
+        )
+        // A decided card's outcome is part of the conversation.
+        val decided = ChatLogic.recorded(thread, thread.first { it.proposal != null }.proposal!!)
+        assertEquals(ChatTurn(false, "Allocation recorded: ₹2,150 → Emergency Fund goal."), ChatLogic.historyFor(decided).last())
+        assertEquals(emptyList<ChatTurn>(), ChatLogic.historyFor(emptyList()))
+    }
+
+    @Test
+    fun `history keeps the last ten turns and caps each at the API's length`() {
+        val thread = (1..13).map { ChatLogic.Message(ChatLogic.Author.USER, "q$it") }.reversed() +
+            ChatLogic.Message(ChatLogic.Author.PENNY, "x".repeat(5_000))
+        val history = ChatLogic.historyFor(thread)
+        assertEquals(ChatLogic.HISTORY_TURNS, history.size)
+        assertEquals((4..13).map { ChatTurn(true, "q$it") }, history)
+        val long = ChatLogic.historyFor(listOf(ChatLogic.Message(ChatLogic.Author.PENNY, "y".repeat(5_000)))).single()
+        assertEquals(ChatLogic.TURN_MAX_CHARS, long.text.length)
+    }
+
 }
