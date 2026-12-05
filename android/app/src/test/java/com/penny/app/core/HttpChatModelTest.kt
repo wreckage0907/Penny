@@ -83,7 +83,13 @@ class HttpChatModelTest {
     }
 
     @Test
-    fun `a proposal this build cannot read is dropped, never acted on, and the text still shows`() {
+    fun `a proposal of exactly the whole unallocated rupees is kept`() {
+        reply(200, """{"parts":["All of it."],"proposal":{"amount":36550,"toLabel":"Emergency Fund goal"}}""")
+        assertEquals(ChatEvent.Proposal(36_550.0, "Unallocated cash · ₹36,550.50", "Emergency Fund goal"), ask().last())
+    }
+
+    @Test
+    fun `a proposal this build cannot read or that breaks the rules is dropped, and the text still shows`() {
         val unreadable = listOf(
             """{"amount":"5000","toLabel":"Emergency Fund goal"}""",
             """{"amount":true,"toLabel":"Emergency Fund goal"}""",
@@ -92,6 +98,10 @@ class HttpChatModelTest {
             """{"amount":5000}""",
             """{"amount":5000,"toLabel":" "}""",
             """{"amount":5000,"toLabel":7}""",
+            // OC review: the server's rules, checked again in the app.
+            """{"amount":5000,"toLabel":"Crypto"}""",
+            """{"amount":36551,"toLabel":"Emergency Fund goal"}""", // > floor(₹36,550.50)
+            """{"amount":9900000,"toLabel":"Emergency Fund goal"}""",
             """[5000]""",
             """"5000"""",
         )

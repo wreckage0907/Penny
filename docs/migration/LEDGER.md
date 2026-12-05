@@ -340,6 +340,12 @@ never in the app, unlike the Flutter page that bundled it:
   no transaction names) and the thread are sent to Google's Gemini API.
 - **Kept:** the demo build (no `penny.apiUrl`) still uses `FakeChatModel`;
   the screen's Retry still re-sends the last message as a new bubble (015).
+- **Review fixes (PR #32, OpenCode round 1, all Low):**
+  - `_inr` works at any finite magnitude: the 28-digit Decimal context made
+    every chat 502 once a figure reached ₹10²⁶.
+  - The app checks the server's rules on a proposal again (target
+    "Emergency Fund goal", at most the snapshot's whole unallocated rupees).
+  - A JSON answer with a blank reply is a 502, not raw JSON shown as text.
 
 ## Feature parity
 

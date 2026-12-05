@@ -20,7 +20,7 @@ import os
 import threading
 import time
 from collections import defaultdict, deque
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from typing import Annotated, Callable, Deque, Dict, List, Literal, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -101,9 +101,11 @@ def _inr(amount: float) -> str:
     """₹ with en-IN grouping (12,34,567): exactly the app's Inr.plain — the
     exact binary value rounded half-up to paise; whole rupees print without
     decimals, anything else with two ("₹1,975.50")."""
-    scaled = Decimal(amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    sign = "−" if scaled < 0 else ""
-    whole, _, paise = f"{abs(scaled):.2f}".partition(".")
+    with localcontext() as ctx:
+        ctx.prec = 400  # a finite double has at most 309 integer digits (BigDecimal is unbounded)
+        scaled = Decimal(amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        sign = "−" if scaled < 0 else ""
+        whole, _, paise = f"{abs(scaled):.2f}".partition(".")
     head, tail = whole[:-3], whole[-3:]
     groups = []
     while len(head) > 2:
@@ -202,7 +204,11 @@ def read_reply(status: int, body: dict, unallocated: float) -> dict:
         parsed = json.loads(text)
     except ValueError:
         parsed = None
-    if isinstance(parsed, dict) and isinstance(parsed.get("reply"), str) and parsed["reply"].strip():
+    if isinstance(parsed, dict) and "reply" in parsed:
+        # The JSON we asked for is authoritative: a blank reply is a failure,
+        # not text to show.
+        if not isinstance(parsed["reply"], str) or not parsed["reply"].strip():
+            raise HTTPException(502, "chat-failed")
         return {"parts": [parsed["reply"].strip()],
                 "proposal": police_proposal(parsed.get("proposal"), unallocated)}
     if candidate.get("finishReason") == "MAX_TOKENS":

@@ -101,17 +101,24 @@ class HttpChatModel(
             put("remainder", b.remainder)
         }
 
+        /** The only target a proposal may have: Confirm records an Emergency Fund GOAL. */
+        const val PROPOSAL_TARGET = "Emergency Fund goal"
+
         /**
          * The server's proposal as the card the screen shows, or null. The
-         * server already policed it; a shape this build cannot read is
-         * dropped (never acted on), and the answer's text still shows.
+         * server already policed it; the same rules are checked again here
+         * (defence in depth): a proposal this build cannot read, or one that
+         * is not a positive amount of at most the snapshot's whole unallocated
+         * rupees into the Emergency Fund, is dropped (never acted on), and the
+         * answer's text still shows.
          */
         private fun proposalOf(raw: JsonElement?, context: AiContext): ChatEvent.Proposal? {
             if (raw == null || raw is JsonNull) return null
             val p = raw as? JsonObject ?: return null
             val amount = (p["amount"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull ?: return null
             val to = (p["toLabel"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull ?: return null
-            if (!amount.isFinite() || amount <= 0.0 || to.isBlank()) return null
+            if (!amount.isFinite() || amount <= 0.0 || to != PROPOSAL_TARGET) return null
+            if (amount > kotlin.math.floor(context.plan.unallocated)) return null
             return ChatEvent.Proposal(amount, "Unallocated cash · ${Inr.plain(context.plan.unallocated)}", to)
         }
 

@@ -1,6 +1,7 @@
 """B4: Penny AI on the server (`POST /chat`), with Gemini scripted: tests
 never reach the network or need a key."""
 import json
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
@@ -135,6 +136,11 @@ def test_a_blocked_answer_is_a_polite_refusal(engine, clock, body):
     ((403, {}), 502, "chat-failed"),
     (gemini_says('{"reply": "cut o', finish="MAX_TOKENS"), 502, "chat-failed"),
     (gemini_says(""), 502, "chat-failed"),
+    # OC review: the JSON we asked for, with a blank or non-string reply, is
+    # a failure, never raw JSON shown as the answer.
+    (gemini_says({"reply": "", "proposal": None}), 502, "chat-failed"),
+    (gemini_says({"reply": "   ", "proposal": {"amount": 500}}), 502, "chat-failed"),
+    (gemini_says({"reply": 7, "proposal": None}), 502, "chat-failed"),
     (TimeoutError("slow"), 502, "chat-failed"),
 ])
 def test_provider_failures_are_short_codes_never_a_500(engine, clock, reply, status, detail):
@@ -199,6 +205,20 @@ def test_each_account_gets_twenty_questions_a_minute(engine, clock):
     # Inr.plain rounds the exact binary value half-up to paise: 2.675 is
     # 2.67499…, 0.125 is exact; and a sub-paisa negative is "₹0", not "−₹0".
     (2.675, "₹2.67"), (0.125, "₹0.13"), (999.999, "₹1,000"), (-0.001, "₹0"), (-12.5, "−₹12.50"),
+    # OC review: no overflow at any finite magnitude (28-digit Decimal
+    # contexts raised at 1e26); the exact binary value, like BigDecimal.
+    (1e26, "₹10,00,00,00,00,00,00,00,04,76,47,29,344"),
 ])
 def test_rupees_are_written_like_the_app_writes_them(amount, text):
     assert chat._inr(amount) == text
+
+
+def test_the_largest_figures_print_every_exact_digit():
+    """OC review: no overflow up to the largest finite double (BigDecimal
+    prints its exact integer value)."""
+    for amount in (sys.float_info.max, -sys.float_info.max):
+        text = chat._inr(amount)
+        assert text.startswith("−₹" if amount < 0 else "₹")
+        digits = text.lstrip("−₹").split(",")
+        assert "".join(digits) == str(int(abs(amount)))
+        assert len(digits[-1]) == 3 and all(len(g) == 2 for g in digits[1:-1])
