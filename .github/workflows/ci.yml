@@ -109,14 +109,50 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.10'  # matches backend/Dockerfile (python:3.10-slim)
-      # The backend has no tests yet and heavy deps (faiss, torch) that need
-      # secrets to import. Syntax check for now; real tests come with the
-      # backend slices (see docs/migration/LEDGER.md).
+      # The legacy backend has no tests and heavy deps (faiss, torch) that
+      # need secrets to import: syntax check only. The Penny API that
+      # replaces it is tested in penny-api-tests.
       - name: Syntax check
         run: python -m compileall -q backend
 
+  # backend/penny_api (FastAPI + Postgres): the whole suite on SQLite and on
+  # a real Postgres, including the Postgres-only concurrency tests.
+  penny-api-tests:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: penny
+          POSTGRES_PASSWORD: penny  # throwaway CI database
+          POSTGRES_DB: penny_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U penny"
+          --health-interval 2s --health-timeout 5s --health-retries 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'  # matches the local penny_api venv
+          cache: pip
+          cache-dependency-path: backend/penny_api/requirements.txt
+      - name: Install
+        run: pip install -r penny_api/requirements.txt
+      - name: Tests (SQLite + Postgres)
+        env:
+          PENNY_TEST_DATABASE_URL: postgresql+psycopg://penny:penny@localhost:5432/penny_test
+        run: python -m pytest penny_api -q -rs
+
   ci-ok:
-    needs: [changes, android-unit, android-e2e, backend-check]
+    needs: [changes, android-unit, android-e2e, backend-check, penny-api-tests]
     if: always()
     runs-on: ubuntu-latest
     steps:

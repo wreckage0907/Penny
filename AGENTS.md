@@ -61,7 +61,7 @@ at the repo root — read `plan_migration.md` first if it exists.
 - Small vertical slices: one coherent behaviour + its tests, reviewable in
   minutes. Open a **draft PR early** so CI runs while you work.
 - CI: `android-unit`, `android-e2e` (cold API-36 emulator), `backend-check`,
-  aggregated by `ci-ok` — the only required check. Merge only when green and
+  `penny-api-tests` (SQLite + Postgres), aggregated by `ci-ok` — the only required check. Merge only when green and
   the maintainer approves. Red CI on `main` comes before anything else.
 - PR body: behaviour changed (with source references), a Tests paragraph, a
   screenshot for user-visible changes, quirks preserved / bugs deferred, and a

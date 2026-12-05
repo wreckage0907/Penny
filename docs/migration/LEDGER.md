@@ -80,8 +80,8 @@ clone); that is a separate decision if it's ever wanted.
 
 | Slice | Surface | Status | Notes |
 |---|---|---|---|
-| B1 | `/expenses` + `/income` | in progress (PR open) | Wire contract kept response for response; Android connects when `penny.apiUrl` is set |
-| B2 | Auth + users (sign-up/login, user profile doc, delete-user cascade) | in progress (PR open, stacked on B1) | JWT bearer tokens, server-side login; Android `HttpAuthService` + `HttpUserDirectory` |
+| B1 | `/expenses` + `/income` | merged (PR #28, 479c74d) | Wire contract kept response for response; Android connects when `penny.apiUrl` is set |
+| B2 | Auth + users (sign-up/login, user profile doc, delete-user cascade) | merged (PR #29, e284de7) | JWT bearer tokens, server-side login; Android `HttpAuthService` + `HttpUserDirectory` |
 | B3+ | TransactionMeta, AllocationStore, LearnStore, profile images, MCQ, stocks | not started | Seams listed under "New seams a real backend must fill" above |
 | — | Chat provider | deferred | Mocked (`FakeChatModel`) by maintainer instruction |
 
@@ -232,6 +232,9 @@ dev reset codes logged on the server, Google/Phone "not available yet"):
   migrations (`create_all` until then; there is no production data); real
   email delivery for reset codes; TLS and proxy keep-alive of at least 4 s
   (`pennyHttpClient`).
+- **CI runs the Penny API tests** (maintainer delegated, 2026-12-05): the
+  `penny-api-tests` job runs the whole suite on SQLite and a Postgres 16
+  service, and `ci-ok` requires it.
 - **Kept as decided** (maintainer delegated, 2026-12-05): `{sent:false}`
   for an unknown reset email (the v2.1 screen design asks for it), the
   debug-only cleartext overlay, and the B1 DELETE-encoding fix.
