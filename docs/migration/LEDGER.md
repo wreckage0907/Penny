@@ -88,19 +88,29 @@ clone); that is a separate decision if it's ever wanted.
 **B1 decisions:**
 - **Contract preserved.** Paths, bodies, status codes, `"404: …"` details sent
   as 400, float/int spelling, truthy filters, lying-200 delete, PUT-income
-  adds via a query param. Pinned by `backend/penny_api/tests` (23 tests,
-  run on SQLite and Postgres). The existing Kotlin `ExpenseService` works
+  adds via a query param. Pinned by `backend/penny_api/tests` (29 tests,
+  run on SQLite and Postgres, plus 2 Postgres-only concurrency tests). The existing Kotlin `ExpenseService` works
   unchanged.
 - **Divergence: unexpected errors are 500.** The legacy blanket `except`
   re-raised every exception, including internal ones, as 400 echoing
   `str(e)`. Clients treat any non-200 the same way.
-- **Divergence: ordering.** Keys come back in row-id (insertion) order, as
-  in the Android fake. Edge case: deleting or moving a month's EARLIEST
-  expense can move that month after a later one in an unfiltered GET. The
-  app always filters by year+month.
+- **Key order matches dict semantics.** Each row stores when its year,
+  month and category keys were created, so a key keeps its place while it
+  has rows, even after its earliest row is deleted or moved. A key that
+  empties and returns is appended at the end. Pinned with raw-text tests.
+- **Divergence: non-finite amounts are refused** (422, NaN/±Infinity in
+  bodies and in the PUT-income query). The legacy API stored them and then
+  every GET for that user failed. Unreachable from the Android client
+  (kotlinx refuses to encode non-finite).
+- **Concurrency:** the first-write document marker and income adds are
+  atomic upserts (`ON CONFLICT`). Concurrent first writes all land, pinned
+  by Postgres-only tests. Years are 64-bit.
 - **Dropped legacy failure modes** that came from Firestore document
   sharing, not from the contract: the POST KeyError on a month without
   `categories`, and the GET /income crash on livestock's `"user"` sibling.
+- `penny.apiUrl` applies to **debug builds only** (release is always blank,
+  so all-fake) and must be an http(s) URL. Gradle and `PennyServices.connected`
+  both reject anything else at build/start time.
 - **Bug fix (Android): the DELETE query is now encoded.** The raw
   interpolation (`expense_service.dart:156`, kept as a 002 quirk) split on
   the `&` in v2.1 category names ("Food & Dining", "Rent & Utilities",
@@ -110,6 +120,15 @@ clone); that is a separate decision if it's ever wanted.
   build URLs. `ExpenseUrls.deleteExpense` now uses
   `encodeQueryComponent` for month/category/name. The 002 goldens were rewritten to
   the new behaviour. PUT/GET month stay raw (English month names only).
+- **Bug fix (Android): `ExpenseService` is main-safe.** Screens call it
+  from Compose (main dispatcher), and it read response bodies on the
+  caller's thread. A body still arriving threw `NetworkOnMainThreadException`,
+  which the screens swallowed as "no data" (the category sheet showed
+  0 transactions against the real API). It's timing-dependent and invisible
+  on fakes. The body is now read on OkHttp's callback thread. Pinned by the
+  instrumented `ExpenseServiceMainThreadTest` (throttled MockWebServer body),
+  which failed before the fix. `McqService` has the same pattern; fix it in
+  the MCQ backend slice (it's unused while MCQ is on fakes).
 - **Debug-only cleartext** to 10.0.2.2/localhost/127.0.0.1
   (`src/debug` network security config). Release stays HTTPS-only.
 - Connected mode keeps every other seam on the demo world's fakes (sign in
