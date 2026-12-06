@@ -7,9 +7,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.penny.app.R
 import com.penny.app.core.PennyColors
 
 /**
@@ -48,24 +51,39 @@ object PennyPalette {
 }
 
 /**
+ * Bundled Inter, the font the v2.1 artboard specifies (DM Sans/Poppins/Darker
+ * Grotesque are pre-v2.1 Flutter choices and are not carried over). Static
+ * weights come from Google Fonts under the SIL OFL, bundled in res/font with
+ * the licence text in res/raw/inter_ofl.txt. Inter has tabular figures, so
+ * [MoneyStyle]'s tnum keeps working.
+ */
+val PennyFonts = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal), // 400
+    Font(R.font.inter_semibold, FontWeight.W600),
+    Font(R.font.inter_bold, FontWeight.W700),
+    Font(R.font.inter_extrabold, FontWeight.W800),
+    Font(R.font.inter_black, FontWeight.W900),
+)
+
+/**
  * The artboard's locked type scale: "16sp reading body · 14sp secondary ·
  * 12sp metadata · tabular money". Display sizes for hero/phone titles.
  */
 object PennyType {
-    val hero = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.W800, letterSpacing = (-0.75).sp)
-    val phoneTitle = TextStyle(fontSize = 25.sp, fontWeight = FontWeight.W800, letterSpacing = (-0.75).sp, lineHeight = 30.sp)
-    val sheetTitle = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.W800)
-    val section = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.W800, letterSpacing = (-0.25).sp)
-    val sectionSmall = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.W800)
-    val body = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.W400, lineHeight = 26.sp)
-    val secondary = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.W700)
-    val secondaryPlain = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.W400, lineHeight = 22.sp)
-    val meta = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.W400, lineHeight = 18.sp)
-    val metaBold = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.W800)
-    val eyebrow = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.W800, letterSpacing = 1.1.sp)
-    val amountL = TextStyle(fontSize = 23.sp, fontWeight = FontWeight.W800)
-    val amountM = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.W800)
-    val amountS = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.W800)
+    val hero = TextStyle(fontFamily = PennyFonts, fontSize = 32.sp, fontWeight = FontWeight.W800, letterSpacing = (-0.75).sp)
+    val phoneTitle = TextStyle(fontFamily = PennyFonts, fontSize = 25.sp, fontWeight = FontWeight.W800, letterSpacing = (-0.75).sp, lineHeight = 30.sp)
+    val sheetTitle = TextStyle(fontFamily = PennyFonts, fontSize = 19.sp, fontWeight = FontWeight.W800)
+    val section = TextStyle(fontFamily = PennyFonts, fontSize = 17.sp, fontWeight = FontWeight.W800, letterSpacing = (-0.25).sp)
+    val sectionSmall = TextStyle(fontFamily = PennyFonts, fontSize = 16.sp, fontWeight = FontWeight.W800)
+    val body = TextStyle(fontFamily = PennyFonts, fontSize = 16.sp, fontWeight = FontWeight.W400, lineHeight = 26.sp)
+    val secondary = TextStyle(fontFamily = PennyFonts, fontSize = 14.sp, fontWeight = FontWeight.W700)
+    val secondaryPlain = TextStyle(fontFamily = PennyFonts, fontSize = 14.sp, fontWeight = FontWeight.W400, lineHeight = 22.sp)
+    val meta = TextStyle(fontFamily = PennyFonts, fontSize = 12.sp, fontWeight = FontWeight.W400, lineHeight = 18.sp)
+    val metaBold = TextStyle(fontFamily = PennyFonts, fontSize = 12.sp, fontWeight = FontWeight.W800)
+    val eyebrow = TextStyle(fontFamily = PennyFonts, fontSize = 10.sp, fontWeight = FontWeight.W800, letterSpacing = 1.1.sp)
+    val amountL = TextStyle(fontFamily = PennyFonts, fontSize = 23.sp, fontWeight = FontWeight.W800)
+    val amountM = TextStyle(fontFamily = PennyFonts, fontSize = 18.sp, fontWeight = FontWeight.W800)
+    val amountS = TextStyle(fontFamily = PennyFonts, fontSize = 14.sp, fontWeight = FontWeight.W800)
 }
 
 @Composable

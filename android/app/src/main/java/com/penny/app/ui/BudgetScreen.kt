@@ -355,7 +355,7 @@ private fun Segment(selected: Int, onSelect: (Int) -> Unit) {
                 Text(
                     label,
                     color = if (selected == i) PennyPalette.ink else PennyPalette.muted,
-                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W800),
+                    style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W800),
                 )
             }
         }
@@ -521,7 +521,7 @@ private fun Donut(
             Text(
                 centerLabel.uppercase(),
                 color = PennyPalette.muted,
-                style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.W800, letterSpacing = 0.6.sp),
+                style = TextStyle(fontFamily = PennyFonts, fontSize = 10.sp, fontWeight = FontWeight.W800, letterSpacing = 0.6.sp),
                 modifier = Modifier.padding(top = 3.dp),
             )
         }
@@ -604,7 +604,7 @@ private fun TargetCard(
             Text(
                 actual,
                 color = actualColor,
-                style = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.W800).merge(MoneyStyle),
+                style = TextStyle(fontFamily = PennyFonts, fontSize = 19.sp, fontWeight = FontWeight.W800).merge(MoneyStyle),
                 modifier = Modifier.padding(top = 7.dp).tag("$tag-actual"),
             )
             Row(Modifier.padding(top = 7.dp)) {
@@ -666,7 +666,7 @@ private fun SipCard(plan: PlanSummary) {
                 }
                 Text(
                     Inr.lakh(values[10]),
-                    style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.W800).merge(MoneyStyle),
+                    style = TextStyle(fontFamily = PennyFonts, fontSize = 18.sp, fontWeight = FontWeight.W800).merge(MoneyStyle),
                     modifier = Modifier.tag("sip-headline"),
                 )
             }
@@ -778,7 +778,7 @@ private fun QuickLogSheet(
                 Text(
                     "Category · required",
                     color = PennyPalette.ink,
-                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W800),
+                    style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W800),
                     modifier = Modifier.padding(start = 2.dp, bottom = 7.dp).tag("quicklog-category-label"),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -792,7 +792,7 @@ private fun QuickLogSheet(
                     }
                 }
                 if (categoryError != null) {
-                    Text(categoryError!!, color = PennyPalette.neg, style = TextStyle(fontSize = 12.sp), modifier = Modifier.padding(start = 2.dp, top = 6.dp).tag("quicklog-category-error"))
+                    Text(categoryError!!, color = PennyPalette.neg, style = TextStyle(fontFamily = PennyFonts, fontSize = 12.sp), modifier = Modifier.padding(start = 2.dp, top = 6.dp).tag("quicklog-category-error"))
                 } else {
                     Hint(
                         if (presetCategory != null)
@@ -816,7 +816,7 @@ private fun QuickLogSheet(
                     Text(
                         "Payment",
                         color = PennyPalette.ink,
-                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W800),
+                        style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W800),
                         modifier = Modifier.padding(start = 2.dp, bottom = 7.dp),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -942,7 +942,7 @@ private fun CategorySheet(
                         Text(
                             Inr.spent(total),
                             color = PennyPalette.neg,
-                            style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.W800).merge(MoneyStyle),
+                            style = TextStyle(fontFamily = PennyFonts, fontSize = 18.sp, fontWeight = FontWeight.W800).merge(MoneyStyle),
                         )
                     }
                     Text(
@@ -1023,10 +1023,10 @@ private fun CategoryRow(row: TxRow, monthShort: String, onEdit: (TxRow) -> Unit,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(row.name, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W800))
-            Text(middle, color = PennyPalette.muted, style = TextStyle(fontSize = 11.sp), modifier = Modifier.padding(top = 3.dp))
+            Text(row.name, style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W800))
+            Text(middle, color = PennyPalette.muted, style = TextStyle(fontFamily = PennyFonts, fontSize = 11.sp), modifier = Modifier.padding(top = 3.dp))
         }
-        Text(row.amount.let { Inr.spent(it) }, color = PennyPalette.neg, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W800).merge(MoneyStyle))
+        Text(row.amount.let { Inr.spent(it) }, color = PennyPalette.neg, style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W800).merge(MoneyStyle))
         IconBtn(Icons.Filled.Edit, "Edit ${row.name}", { onEdit(row) }, tag = "category-edit-$index")
         IconBtn(
             Icons.Filled.Delete, "Delete ${row.name}", { onDelete(row) },
@@ -1048,13 +1048,13 @@ private fun DeleteTransactionModal(row: TxRow, monthLabel: String, onCancel: () 
         Text(
             "${row.name}\n${Inr.spent(row.amount)} · $monthLabel · ${row.detail.payment}",
             color = PennyPalette.muted,
-            style = TextStyle(fontSize = 13.sp, lineHeight = 20.sp),
+            style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, lineHeight = 20.sp),
             modifier = Modifier.padding(top = 10.dp),
         )
         Text(
             "This updates ${row.category}, monthly totals, insights, and future AI answers.",
             color = PennyPalette.muted,
-            style = TextStyle(fontSize = 13.sp, lineHeight = 20.sp),
+            style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, lineHeight = 20.sp),
             modifier = Modifier.padding(top = 10.dp),
         )
         Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

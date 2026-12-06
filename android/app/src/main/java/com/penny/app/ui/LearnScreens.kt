@@ -232,7 +232,7 @@ fun LearnScreen(
             headerIcon = Icons.Filled.Star, headerTint = PennyPalette.gold, headerBg = PennyPalette.goldBg,
             tag = "reward-preview",
         ) {
-            Text("$cost ◈", style = TextStyle(fontSize = 23.sp, fontWeight = FontWeight.W800), modifier = Modifier.padding(top = 8.dp))
+            Text("$cost ◈", style = TextStyle(fontFamily = PennyFonts, fontSize = 23.sp, fontWeight = FontWeight.W800), modifier = Modifier.padding(top = 8.dp))
             Text(effect, color = PennyPalette.muted, style = PennyType.secondaryPlain, modifier = Modifier.padding(top = 8.dp))
             Hint("Preview only — redemption ships with the real rewards backend.", Modifier.padding(top = 10.dp))
             PennyButton("Got it", { rewardPreview = null }, Modifier.padding(top = 12.dp), tag = "reward-close")
@@ -323,8 +323,8 @@ private fun StopCard(
             )
             .padding(horizontal = 11.dp, vertical = 10.dp),
     ) {
-        Text(title, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W800, lineHeight = 18.sp))
-        Text(meta, color = PennyPalette.muted, style = TextStyle(fontSize = 11.sp, lineHeight = 16.sp), modifier = Modifier.padding(top = 4.dp))
+        Text(title, style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W800, lineHeight = 18.sp))
+        Text(meta, color = PennyPalette.muted, style = TextStyle(fontFamily = PennyFonts, fontSize = 11.sp, lineHeight = 16.sp), modifier = Modifier.padding(top = 4.dp))
         if (current && onOpen != null) {
             PennyButton(actionLabel, onOpen, Modifier.padding(top = 9.dp), small = true, tag = actionTag)
         }
@@ -486,7 +486,7 @@ fun LessonScreen(
                     Text(
                         "Narration at ${LessonSpeech.RATES[rateIndex]}×",
                         color = PennyPalette.bg.copy(alpha = 0.84f),
-                        style = TextStyle(fontSize = 11.sp),
+                        style = TextStyle(fontFamily = PennyFonts, fontSize = 11.sp),
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -498,7 +498,7 @@ fun LessonScreen(
             }
             Text(
                 title,
-                style = TextStyle(fontSize = 25.sp, fontWeight = FontWeight.W800, lineHeight = 31.sp),
+                style = TextStyle(fontFamily = PennyFonts, fontSize = 25.sp, fontWeight = FontWeight.W800, lineHeight = 31.sp),
                 modifier = Modifier.padding(top = 18.dp, bottom = 12.dp).tag("lesson-title"),
             )
             LearnRules.emergencyTarget(title, needs)?.let { target ->
@@ -513,7 +513,7 @@ fun LessonScreen(
             Text(
                 "First completion only · Review never duplicates rewards",
                 color = PennyPalette.muted,
-                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.W800),
+                style = TextStyle(fontFamily = PennyFonts, fontSize = 11.sp, fontWeight = FontWeight.W800),
                 modifier = Modifier.padding(bottom = 8.dp).align(Alignment.CenterHorizontally),
             )
             PennyButton(
@@ -683,7 +683,7 @@ private fun QuestionCard(
             }
             Text(
                 question.question,
-                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.W800, lineHeight = 26.sp),
+                style = TextStyle(fontFamily = PennyFonts, fontSize = 18.sp, fontWeight = FontWeight.W800, lineHeight = 26.sp),
                 modifier = Modifier.padding(top = 12.dp, bottom = 16.dp).tag("quiz-question"),
             )
             question.options.forEachIndexed { i, raw ->
@@ -757,13 +757,13 @@ private fun OptionRow(
             Text(
                 letter,
                 color = if (state == OptionState.PLAIN) PennyPalette.muted else Color.White,
-                style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.W800),
+                style = TextStyle(fontFamily = PennyFonts, fontSize = 12.sp, fontWeight = FontWeight.W800),
             )
         }
-        Text(text, color = fg, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.W700, lineHeight = 20.sp), modifier = Modifier.weight(1f))
+        Text(text, color = fg, style = TextStyle(fontFamily = PennyFonts, fontSize = 14.sp, fontWeight = FontWeight.W700, lineHeight = 20.sp), modifier = Modifier.weight(1f))
         when (state) {
-            OptionState.OK -> Text("+15 ◈ ✓", color = fg, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.W900))
-            OptionState.BAD -> Text("✕ Wrong", color = fg, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.W900))
+            OptionState.OK -> Text("+15 ◈ ✓", color = fg, style = TextStyle(fontFamily = PennyFonts, fontSize = 12.sp, fontWeight = FontWeight.W900))
+            OptionState.BAD -> Text("✕ Wrong", color = fg, style = TextStyle(fontFamily = PennyFonts, fontSize = 12.sp, fontWeight = FontWeight.W900))
             else -> {}
         }
     }
@@ -817,7 +817,7 @@ fun ResultsScreen(
                 Eyebrow("Chapter Boss complete", Modifier.padding(top = 12.dp))
                 Text(
                     "${outcome?.correct ?: 0} / ${outcome?.total ?: LearnRules.QUIZ_QUESTIONS}",
-                    style = TextStyle(fontSize = 48.sp, fontWeight = FontWeight.W900, letterSpacing = (-1.6).sp),
+                    style = TextStyle(fontFamily = PennyFonts, fontSize = 48.sp, fontWeight = FontWeight.W900, letterSpacing = (-1.6).sp),
                     modifier = Modifier.padding(top = 8.dp).tag("results-score"),
                 )
                 Text(if (badgeEarned) "$unitLabel Badge earned" else "$unitLabel quiz complete", style = PennyType.section)

@@ -87,6 +87,21 @@ with a JVM test that fails on the old behaviour (JVM 360, e2e 72/72):
    $333, only the chart is live) is a preserved Flutter quirk, not a
    walkthrough fix.
 
+**Bundled Inter font (2026-12-06, maintainer approved the fonts queue item).**
+The v2.1 artboard specifies Inter (`.lavish/penny-v21-artboard.html`); the
+native app now bundles five static TTFs (400, 600, 700, 800, 900) in
+`android/app/src/main/res/font/` and applies `PennyFonts` to every `PennyType`
+style, every explicit `TextStyle(...)` in the UI, and `MoneyStyle` itself (so
+`.merge(MoneyStyle)` money labels keep Inter and tnum). `MaterialTheme`
+typography derives from `PennyType`.
+The files come from the Google Fonts CSS API under the SIL Open Font License;
+the licence text ships as `res/raw/inter_ofl.txt`. Flutter's three Google fonts
+(DM Sans, Poppins, Darker Grotesque) are pre-v2.1 and intentionally not carried
+over; the 006/007 "fonts deferred — system font" notes are superseded.
+`MoneyStyle`'s `tnum` is preserved (Inter has tabular figures), and the bundled
+glyph set includes ₹ (U+20B9). Verified by screenshots
+(`docs/screenshots/inter-font-{home,learn}.png`); JVM 360, e2e 72/72.
+
 **New seams a real backend must fill (fakes ship today; ASK-FIRST when
 implementing for real):**
 - `TransactionMeta` (per-tx day · subcategory · payment) — backend has no
@@ -922,7 +937,9 @@ implementation.
   5,965-line Dart-emitted resource); e2e 9/9 (+AppShellE2eTest 2,
   LaunchE2eTest 1). Screenshots: `docs/screenshots/slice006-{login,home}.png`.
 - Visual divergence (deferred to screen slices): Google Fonts (dmSans,
-  poppins, darkerGrotesque) not bundled yet — system font.
+  poppins, darkerGrotesque) not bundled yet — system font. (Superseded
+  2026-12-06: the v2.1 artboard's Inter is bundled — see "Bundled Inter font"
+  above.)
 
 ### 007 — Auth screens (login / sign-up / onboarding) on fakes
 - Branch `migration/007-auth-screens` → PR. OC review + ci-ok → merge.
@@ -947,7 +964,9 @@ implementation.
 - Navigation divergence (stack shape only): Flutter pushes '/home' after
   sign-in; here "home" pops to the root, which AuthWrapper renders as Home.
 - Visual: brand icons for Google/GitHub are letter badges ("G", "GH"); fonts
-  are system (deferred). Screenshots: `docs/screenshots/slice007-{login,signup}.png`.
+  are system (deferred; superseded 2026-12-06: the v2.1 artboard's Inter is
+  bundled — see "Bundled Inter font" above). Screenshots:
+  `docs/screenshots/slice007-{login,signup}.png`.
 - Tests: JVM 152 (+AuthFlowsTest 10); e2e 14/14 (+AuthE2eTest 5: username
   login, silent wrong password, sign-up → onboarding → home → sign-out →
   log back in with the new username, Dart onboarding error text, phone flow).
