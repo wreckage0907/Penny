@@ -40,8 +40,12 @@ object Inr {
         else -> plain(0.0)
     }
 
-    /** A spending row: stored positive, rendered with the artboard's − ("−₹11,200"). */
-    fun spent(amount: Double): String = MINUS + plain(amount)
+    /**
+     * A spending row: stored positive, rendered with the artboard's −
+     * ("−₹11,200"). Zero has nothing to subtract: print "₹0", never "−₹0"
+     * (an income-only month or an empty Needs/Wants bucket).
+     */
+    fun spent(amount: Double): String = if (amount == 0.0) plain(amount) else MINUS + plain(amount)
 
     /** "₹29.6L" — lakh with exactly one decimal ("₹20.4L", "₹39.5L"). */
     fun lakh(amount: Double): String = SYMBOL + oneDecimal(amount / 100_000.0) + "L"

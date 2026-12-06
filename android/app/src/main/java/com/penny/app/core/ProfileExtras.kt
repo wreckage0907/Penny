@@ -52,8 +52,8 @@ object ProfileExtras {
         hasPhoto: Boolean,
         aiThreadCount: Int,
     ): List<String> = buildList {
-        add("$transactionCount $monthLabel transactions and all other finance data")
-        add("Course progress, streaks, badges, and $coins coins")
+        add("$transactionCount $monthLabel ${Plurals.noun(transactionCount, "transaction")} and all other finance data")
+        add("Course progress, streaks, badges, and ${Plurals.of(coins, "coin")}")
         if (hasPhoto) add("Profile details and photo") else add("Profile details")
         if (aiThreadCount > 0) add("Penny AI threads")
         if (unitCount == 0 && streakDays == 0 && badgeCount == 0) {

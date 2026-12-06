@@ -60,6 +60,7 @@ import com.penny.app.core.ExpenseDashboardText
 import com.penny.app.core.Inr
 import com.penny.app.core.PlanMath
 import com.penny.app.core.PlanMonth
+import com.penny.app.core.Plurals
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -141,7 +142,8 @@ fun PennyAiScreen(services: PennyServices, navigate: (String) -> Unit) {
             cardDiningCount = cardCount,
             cardDiningAvg = if (cardCount > 0) cardSum / cardCount else 0.0,
         )
-        sourceNote = "Based on ${PlanMath.monthLabel(today.year, month)} · ${categories.values.sumOf { it.second }} transactions · updated ${LocalTime.now().toString().take(5)}"
+        sourceNote = "Based on ${PlanMath.monthLabel(today.year, month)} · " +
+            "${Plurals.of(categories.values.sumOf { it.second }, "transaction")} · updated ${LocalTime.now().toString().take(5)}"
     }
 
     fun send(text: String) {

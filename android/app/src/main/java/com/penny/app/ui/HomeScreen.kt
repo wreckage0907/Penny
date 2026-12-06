@@ -46,12 +46,16 @@ import com.penny.app.core.Allocations
 import com.penny.app.core.BudgetCategories
 import com.penny.app.core.DashboardFlows
 import com.penny.app.core.ExpenseDashboardText
+import com.penny.app.core.FakeCourseContent
 import com.penny.app.core.HomeLogic
 import com.penny.app.core.Inr
 import com.penny.app.core.LearnRules
+import com.penny.app.core.LearnState
 import com.penny.app.core.PlanMath
 import com.penny.app.core.PlanMonth
 import com.penny.app.core.PlanSummary
+import com.penny.app.core.Plurals
+import com.penny.app.core.lessonTitles
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.LocalTime
@@ -71,8 +75,14 @@ fun HomeScreen(services: PennyServices, navigate: (String) -> Unit, tab: PennyTa
     var plan by remember { mutableStateOf<PlanSummary?>(null) }
     var ranked by remember { mutableStateOf<List<Pair<String, Pair<Double, Int>>>>(emptyList()) }
     var learn by remember { mutableStateOf(services.learn.state.value) }
+    var lessonTitles by remember { mutableStateOf<List<String>>(emptyList()) }
     val today = remember { LocalDate.now() }
     val month = remember { ExpenseDashboardText.initialMonth(today.monthValue) }
+    val lessonUnit = remember { FakeCourseContent.SAMPLE.keys.first() }
+
+    LaunchedEffect(Unit) {
+        lessonTitles = services.courses.lessonTitles(lessonUnit)
+    }
 
     LaunchedEffect(Unit) {
         val claims = services.auth.customClaims()
@@ -122,7 +132,10 @@ fun HomeScreen(services: PennyServices, navigate: (String) -> Unit, tab: PennyTa
         ) {
             HomeHeader(
                 hello = HomeLogic.hello(fullName, LocalTime.now().hour),
-                sub = "${PlanMath.monthLabel(today.year, month)} · SIP goal recorded",
+                sub = HomeLogic.headerSub(
+                    PlanMath.monthLabel(today.year, month),
+                    plan?.sipRecorded,
+                ),
                 avatarUrl = avatarUrl,
                 initials = initials,
                 onAi = { navigate("ai") },
@@ -132,7 +145,7 @@ fun HomeScreen(services: PennyServices, navigate: (String) -> Unit, tab: PennyTa
             if (summary == null) {
                 HomeSkeleton()
             } else if (PlanMath.isEmpty(summary)) {
-                FirstRun(navigate)
+                FirstRun(learn, lessonTitles, navigate)
             } else {
                 HomeHero(summary)
                 SectionHead("Top Spending") {
@@ -143,7 +156,7 @@ fun HomeScreen(services: PennyServices, navigate: (String) -> Unit, tab: PennyTa
                         ranked.take(3).forEachIndexed { i, (category, total) ->
                             SpendRow(
                                 name = category,
-                                meta = "${Inr.share0(total.first, summary.spent)} of spend · ${total.second} items",
+                                meta = "${Inr.share0(total.first, summary.spent)} of spend · ${Plurals.of(total.second, "item")}",
                                 amount = Inr.spent(total.first),
                                 dot = dotOf(category),
                                 miniTrack = total.first / summary.spent,
@@ -152,7 +165,7 @@ fun HomeScreen(services: PennyServices, navigate: (String) -> Unit, tab: PennyTa
                         }
                     }
                 }
-                ContinueLearning(learn, navigate)
+                ContinueLearning(learn, lessonTitles, navigate)
             }
         }
         val summary = plan
@@ -296,30 +309,31 @@ private fun androidx.compose.foundation.layout.RowScope.HeroSplit(label: String,
 
 @Composable
 private fun ContinueLearning(
-    learn: com.penny.app.core.LearnState,
+    learn: LearnState,
+    lessonTitles: List<String>,
     navigate: (String) -> Unit,
 ) {
-    val unit = com.penny.app.core.FakeCourseContent.SAMPLE.keys.first()
+    val unit = FakeCourseContent.SAMPLE.keys.first()
     val completed = LearnRules.completedCount(learn, unit)
-    val next = completed.coerceAtMost(com.penny.app.core.FakeCourseContent.SAMPLE[unit]!!.size - 1)
+    val card = LearnRules.nextLessonCard(learn, unit, lessonTitles)
     CardBox(Modifier.padding(top = 16.dp), soft = true, tag = "home-learn") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
                 Eyebrow("Continue learning")
                 Text(
-                    com.penny.app.core.FakeCourseContent.SAMPLE[unit]!![next],
+                    card.title,
                     style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.W800),
                     modifier = Modifier.padding(top = 5.dp),
                 )
                 Text(
-                    "Lesson ${next + 1} of ${com.penny.app.core.LearnRules.LESSONS_PER_UNIT} · $completed complete · 🎧",
+                    "Lesson ${card.number} of ${LearnRules.LESSONS_PER_UNIT} · $completed complete · 🎧",
                     color = PennyPalette.muted,
                     style = PennyType.meta,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
             Icon(Icons.Filled.Headphones, contentDescription = null, tint = PennyPalette.brand, modifier = Modifier.size(20.dp))
-            PennyButton("Start", { navigate("lesson/$unit/$next") }, Modifier, small = true, full = false, tag = "home-learn-start")
+            PennyButton("Start", { navigate("lesson/${card.unit}/${card.index}") }, Modifier, small = true, full = false, tag = "home-learn-start")
         }
     }
 }
@@ -327,7 +341,8 @@ private fun ContinueLearning(
 // ── S03 · First run ───────────────────────────────────────────────────────
 
 @Composable
-private fun FirstRun(navigate: (String) -> Unit) {
+private fun FirstRun(learn: LearnState, lessonTitles: List<String>, navigate: (String) -> Unit) {
+    val card = LearnRules.nextLessonCard(learn, FakeCourseContent.SAMPLE.keys.first(), lessonTitles)
     CardBox(Modifier.tag("home-empty")) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -354,14 +369,23 @@ private fun FirstRun(navigate: (String) -> Unit) {
     CardBox(soft = true, tag = "home-empty-learn") {
         Column {
             Eyebrow("Start with the basics")
-            Text("The 50/30/20 Rule", style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.W800), modifier = Modifier.padding(top = 5.dp))
             Text(
-                "Lesson 1 of ${LearnRules.LESSONS_PER_UNIT} · 4 min · 🎧",
+                card.title,
+                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.W800),
+                modifier = Modifier.padding(top = 5.dp).tag("home-empty-lesson-title"),
+            )
+            Text(
+                card.meta,
                 color = PennyPalette.muted,
                 style = PennyType.meta,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = 4.dp).tag("home-empty-lesson-meta"),
             )
-            PennyButton("Start Lesson 1", { navigate("lesson/${com.penny.app.core.FakeCourseContent.SAMPLE.keys.first()}/0") }, Modifier.padding(top = 12.dp), tag = "home-empty-lesson")
+            PennyButton(
+                "Start Lesson ${card.number}",
+                { navigate("lesson/${card.unit}/${card.index}") },
+                Modifier.padding(top = 12.dp),
+                tag = "home-empty-lesson",
+            )
         }
     }
     Notice(

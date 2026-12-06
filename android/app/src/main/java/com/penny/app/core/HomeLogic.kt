@@ -71,6 +71,19 @@ object HomeLogic {
     fun hello(fullName: String?, hour: Int): String =
         "${daypart(hour)}, ${(fullName ?: "there").trim().substringBefore(' ')}"
 
+    /**
+     * Frame 04's header sub-line. Claim a recorded SIP only when one exists
+     * and say how much; otherwise the month alone. ("SIP goal recorded" at
+     * ₹0 of ₹18,000 was a lie found in the 2026-12-05 walkthrough.)
+     */
+    fun headerSub(monthLabel: String, sipRecorded: Double?): String =
+        if (sipRecorded != null && sipRecorded > 0.0) {
+            "$monthLabel · ${Inr.plain(sipRecorded)} SIP recorded"
+        } else {
+            monthLabel
+        }
+
+
     /** Profile picture refresh period (:56-57). */
     const val PROFILE_REFRESH_MINUTES = 50L
 

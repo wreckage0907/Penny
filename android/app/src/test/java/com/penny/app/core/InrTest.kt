@@ -36,6 +36,13 @@ class InrTest {
     }
 
     @Test
+    fun `zero spending never prints a minus zero`() {
+        // Income-only months and empty Needs/Wants buckets showed "−₹0".
+        assertEquals("₹0", Inr.spent(0.0))
+        assertEquals("₹0", Inr.spent(-0.0))
+    }
+
+    @Test
     fun `lakh short forms match the artboard chart`() {
         assertEquals("₹29.6L", Inr.lakh(2_959_500.0))
         assertEquals("₹35.1L", Inr.lakh(3_511_382.0))

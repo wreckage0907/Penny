@@ -43,6 +43,7 @@ import com.penny.app.core.ExpenseDashboardText
 import com.penny.app.core.HomeLogic
 import com.penny.app.core.LearnState
 import com.penny.app.core.PlanMath
+import com.penny.app.core.Plurals
 import com.penny.app.core.ProfileExtras
 import com.penny.app.core.ProfileFlows
 import kotlinx.coroutines.Dispatchers
@@ -154,8 +155,8 @@ fun ProfileScreen(
                     }
                     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Tag("🔥 ${learn.streakDays}-day streak", Modifier.weight(1f), kind = TagKind.GOLD, tag = "profile-streak")
-                        Tag("◈ ${learn.coins} coins", Modifier.weight(1f), kind = TagKind.GOLD, tag = "profile-coins")
-                        Tag("★ ${learn.badges.size} badges", Modifier.weight(1f), kind = TagKind.GOLD, tag = "profile-badges")
+                        Tag("◈ ${Plurals.of(learn.coins, "coin")}", Modifier.weight(1f), kind = TagKind.GOLD, tag = "profile-coins")
+                        Tag("★ ${Plurals.of(learn.badges.size, "badge", "badges")}", Modifier.weight(1f), kind = TagKind.GOLD, tag = "profile-badges")
                     }
                 }
             }
@@ -173,7 +174,7 @@ fun ProfileScreen(
                 ListDivider()
                 ListRow("Change Password", onClick = { passwordOpen = true }, tag = "profile-change-password")
                 ListDivider()
-                ListRow("Export CSV", onClick = { exportOpen = true }, value = "$txCount rows · ${monthLabel.take(3)}", tag = "profile-export")
+                ListRow("Export CSV", onClick = { exportOpen = true }, value = "${Plurals.of(txCount, "row")} · ${monthLabel.take(3)}", tag = "profile-export")
             }
             SectionLabel("Tools")
             ListGroup {
@@ -214,7 +215,7 @@ fun ProfileScreen(
     if (exportOpen) {
         ConfirmModal("Export CSV — $monthLabel", onDismiss = { exportOpen = false }, tag = "export-modal") {
             Text(
-                "$txCount rows, one per expense.",
+                "${Plurals.of(txCount, "row")}, one per expense.",
                 color = PennyPalette.muted,
                 style = PennyType.secondaryPlain,
                 modifier = Modifier.padding(top = 8.dp),

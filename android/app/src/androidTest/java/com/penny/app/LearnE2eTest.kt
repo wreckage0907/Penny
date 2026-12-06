@@ -36,6 +36,8 @@ class LearnE2eTest {
         compose.onNodeWithTag("learn-coins").assertTextEquals("◈ 240")
         assertTrue(compose.onAllNodesWithTextExists("2 of 8 lessons complete · 25%"))
         assertTrue(compose.onAllNodesWithTextExists("Lesson 3 is next. The Boss Quiz unlocks after all 8 lessons."))
+        // Locked stop: the next lesson to complete is completed + 1, never "Lesson 2".
+        assertTrue(compose.onAllNodesWithTextExists("Complete Lesson 3 to unlock"))
         compose.onNodeWithTag("learn-boss").performScrollTo().assertIsDisplayed()
         // Locked boss: no start button.
         assertTrue(!compose.onAllNodesWithTagExists("boss-start"))

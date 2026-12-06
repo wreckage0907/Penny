@@ -130,6 +130,32 @@ object PlanMath {
     fun isEmpty(summary: PlanSummary): Boolean =
         summary.income == 0.0 && summary.spent == 0.0
 
+    /**
+     * Budget's empty month has two honest faces: nothing at all, or income
+     * logged with no expenses yet ("Nothing logged" was false there).
+     */
+    fun isIncomeOnly(summary: PlanSummary): Boolean =
+        summary.income > 0.0 && summary.spent == 0.0
+
+    /**
+     * Frame 08's footnote. [unallocated] is retained − SIP − goal allocations,
+     * so the Needs/Wants budget remainders must NOT read as its parts. State
+     * the deductions, then the two remainders as separate facts.
+     */
+    fun unallocatedNote(summary: PlanSummary): String {
+        val deductions = buildList {
+            if (summary.sipRecorded > 0.0) add("${Inr.plain(summary.sipRecorded)} recorded as SIP")
+            if (summary.goalAllocated > 0.0) add("${Inr.plain(summary.goalAllocated)} moved to goals")
+        }
+        val head = when (deductions.size) {
+            0 -> "${Inr.plain(summary.unallocated)} unallocated."
+            1 -> "${Inr.plain(summary.unallocated)} unallocated after ${deductions[0]}."
+            else -> "${Inr.plain(summary.unallocated)} unallocated after ${deductions[0]} and ${deductions[1]}."
+        }
+        return "$head The Needs budget has ${Inr.plain(summary.needs.remainder)} left; " +
+            "the Wants budget has ${Inr.plain(summary.wants.remainder)} left."
+    }
+
     /** Categories for the Spending tab, largest first (frame 05 order). */
     fun rankedCategories(month: PlanMonth): List<Pair<String, Pair<Double, Int>>> =
         month.categories.entries.sortedByDescending { it.value.first }.map { it.key to it.value }

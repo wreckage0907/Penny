@@ -52,6 +52,41 @@ survive (still used / still tested).
 - Rewards vault previews only, matching the artboard's own "No instant
   redemption" hint.
 
+**Walkthrough UI fixes (2026-12-06, maintainer delegated the call).** The
+2026-12-05 emulator walkthrough found copy that contradicted the data on
+screen. Each fix is a deliberate copy/decision divergence from the artboard,
+with a JVM test that fails on the old behaviour (JVM 360, e2e 72/72):
+
+1. **Home header** (`HomeLogic.headerSub`): the artboard's "· SIP goal
+   recorded" is only claimed when `sipRecorded > 0`, and then names the
+   amount ("Nov 2026 · ₹17,000 SIP recorded"); otherwise the month alone.
+   At ₹0 it read as a recorded goal that did not exist.
+2. **Budget empty month** (`PlanMath.isIncomeOnly`): income logged with no
+   expenses now says "No expenses yet in Nov 2026" and names the logged
+   income. The true empty month keeps "Nothing logged for …" (the old card
+   also covered the income-only case).
+3. **Learn locked stops** (`LearnRules.unlockHint`): "Complete Lesson
+   {completed + 1} to unlock" — the old copy printed "Lesson 0"/"Lesson 1"
+   by using the completed count directly.
+4. **Home learning card** (`LearnRules.nextLessonCard`): both the first-run
+   and continue-learning cards derive the next lesson's number and real
+   title from the live `LearnState` + course seam (`lessonTitles`); an
+   unavailable seam degrades to "Lesson N". The old first-run card claimed
+   "The 50/30/20 Rule · Lesson 1" while Learn's lesson 1 is "What is
+   personal finance".
+5. **Plurals** (`Plurals`): one is singular, zero and many are plural
+   ("1 item", "0 items", "18 items") across Home, Budget, Learn, Results,
+   Profile, Penny AI and the delete-account impact. `Inr.spent(0.0)` now
+   prints "₹0", not "−₹0" (income-only months and empty Needs/Wants
+   buckets).
+6. **Plan footnote** (`PlanMath.unallocatedNote`): states the unallocated
+   remainder *after* the recorded SIP / goal allocation, then the Needs and
+   Wants budget remainders as separate facts. The old "X unallocated. Y
+   Needs + Z Wants" read as a sum that omitted those deductions.
+7. **Excluded:** the hard-coded stock price card ($387 / $133 / $129 /
+   $333, only the chart is live) is a preserved Flutter quirk, not a
+   walkthrough fix.
+
 **New seams a real backend must fill (fakes ship today; ASK-FIRST when
 implementing for real):**
 - `TransactionMeta` (per-tx day · subcategory · payment) — backend has no
@@ -105,10 +140,11 @@ url) stays all-fake by design. Not done, each its own decision:
   teardown on main ("Gave up waiting for queue to shut down": the compose rule
   outlives `@After`, so the app can still have a request open while
   MockWebServer shuts down). Changing the teardown is ask-first.
-- **UI findings** from the 2026-12-05 walkthrough (header "SIP goal recorded"
-  always shown, Budget's empty state ignoring income, "Complete Lesson 0 to
-  unlock", Home's hard-coded lesson card, plurals, the Plan footnote) are
-  open; the ones touching artboard copy need ledger decisions.
+- **UI findings** from the 2026-12-05 walkthrough were fixed on 2026-12-06
+  (`fix/walkthrough-ui-findings`): truthful Home header/Budget empty state,
+  the "Lesson {completed+1}" fix, the Learn-derived Home lesson card, plurals
+  (including "−₹0"), and the Plan footnote. The hard-coded stock price card
+  remains a preserved Flutter quirk. See "Walkthrough UI fixes" above.
 
 **B1 decisions:**
 - **Contract preserved.** Paths, bodies, status codes, `"404: …"` details sent

@@ -142,6 +142,38 @@ class LearnProgressTest {
     }
 
     @Test
+    fun `locked stops name the next lesson to complete, not the completed count`() {
+        // The old copy said "Complete Lesson 0 to unlock" before any lesson.
+        assertEquals("Complete Lesson 1 to unlock", LearnRules.unlockHint(LearnState(), unit))
+        assertEquals("Complete Lesson 3 to unlock", LearnRules.unlockHint(completed(LearnState(), 2), unit))
+        assertEquals("Complete Lesson 8 to unlock", LearnRules.unlockHint(completed(LearnState(), 7), unit))
+    }
+
+    @Test
+    fun `home's lesson card derives the next real lesson and degrades to a number`() {
+        val titles = FakeCourseContent.SAMPLE.getValue(unit)
+        val fresh = LearnRules.nextLessonCard(LearnState(), unit, titles)
+        assertEquals(0, fresh.index)
+        assertEquals(1, fresh.number)
+        assertEquals("What is personal finance", fresh.title)
+        assertEquals("Lesson 1 of 8 · 4 min · 🎧", fresh.meta)
+
+        val twoDone = LearnRules.nextLessonCard(completed(LearnState(), 2), unit, titles)
+        assertEquals(2, twoDone.index)
+        assertEquals(3, twoDone.number)
+        assertEquals("The 50/30/20 budget", twoDone.title)
+
+        // Course seam unavailable: the card keeps its number, never invents a title.
+        val unavailable = LearnRules.nextLessonCard(completed(LearnState(), 2), unit, emptyList())
+        assertEquals("Lesson 3", unavailable.title)
+
+        // All lessons done clamps to the last one (review), like the Learn path.
+        val allDone = LearnRules.nextLessonCard(completed(LearnState(), 8), unit, titles)
+        assertEquals(7, allDone.index)
+        assertEquals("Review", allDone.title)
+    }
+
+    @Test
     fun `the fake course store serves all eight titles in one call`() = kotlinx.coroutines.runBlocking {
         val titles = FakeCourseContent().lessonTitles("1_personal_finance")
         assertEquals(8, titles.size)
