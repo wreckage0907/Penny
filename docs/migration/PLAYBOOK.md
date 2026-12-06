@@ -115,8 +115,9 @@ Before a chunk is committed as done:
   `backend/` is staged). Never bypass it.
 - Push the branch and **open a draft PR early** so CI runs while you work.
 - CI: `android-unit` (test + assembleDebug), `android-e2e` (cold API-36
-  emulator, connectedDebugAndroidTest), `backend-check`, aggregated by `ci-ok`
-  (the only required check). Watch with `gh run list` / `gh run watch`.
+  emulator, connectedDebugAndroidTest), `penny-api-tests` (SQLite + Postgres),
+  aggregated by `ci-ok` (the only required check). Watch with `gh run list` /
+  `gh run watch`.
 - PR body: what behaviour was ported (with Dart file:line references), Tests
   paragraph, screenshot, any quirks preserved or bugs deferred, and a
   "Needs your eye" section for ask-first areas.
@@ -169,7 +170,8 @@ so a fresh session can start the next turn of the loop immediately.
 - `api/`: generate `openapi.json` from FastAPI, share JSON fixtures between
   pytest and Kotlin tests, fail CI on spec drift. Hand-written DTOs until
   endpoint count justifies a generator.
-- Backend tests (pytest + TestClient) and real `backend-check` CI job.
+- Backend tests: `penny-api-tests` runs pytest + TestClient on SQLite and
+  Postgres; keep extending it with each backend slice.
 - iOS: add `ios/` as a peer; the shared contract in `api/` keeps it cheap.
   KMP only if duplicated logic ever dominates — native per platform is the plan.
 - Agent-addressable device CLI (Shopify-style) if emulator feedback becomes

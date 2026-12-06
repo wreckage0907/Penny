@@ -100,21 +100,6 @@ jobs:
             android/app/build/reports/androidTests/
             android/app/build/outputs/androidTest-results/connected/
 
-  backend-check:
-    needs: changes
-    if: needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.10'  # matches backend/Dockerfile (python:3.10-slim)
-      # The legacy backend has no tests and heavy deps (faiss, torch) that
-      # need secrets to import: syntax check only. The Penny API that
-      # replaces it is tested in penny-api-tests.
-      - name: Syntax check
-        run: python -m compileall -q backend
-
   # backend/penny_api (FastAPI + Postgres): the whole suite on SQLite and on
   # a real Postgres, including the Postgres-only concurrency tests.
   penny-api-tests:
@@ -152,7 +137,7 @@ jobs:
         run: python -m pytest penny_api -q -rs
 
   ci-ok:
-    needs: [changes, android-unit, android-e2e, backend-check, penny-api-tests]
+    needs: [changes, android-unit, android-e2e, penny-api-tests]
     if: always()
     runs-on: ubuntu-latest
     steps:

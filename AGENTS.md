@@ -5,9 +5,9 @@ Penny is a personal-finance app. This is a monorepo of self-contained components
 - `android/` — native Kotlin app (Jetpack Compose). The product going forward.
   **Open this directory in Android Studio, not the repo root.**
 - `backend/` — Python FastAPI. `backend/penny_api/` (FastAPI + Postgres; see its
-  README) now serves every surface the app uses (slices B1–B7 in the LEDGER). The
-  legacy Firebase app (`main.py`, `routers/`) stays as reference until the
-  maintainer decides to delete it.
+  README) serves every surface the app uses (slices B1–B7 in the LEDGER) and is
+  the backend. The legacy Firebase app was deleted once B1–B7 landed; git
+  history preserves it.
 - `mobile/` — the original Flutter app. **Read-only reference** during the
   native migration; deleted once parity is reached.
 - `scripts/`, `.githooks/`, `.github/workflows/` — the verification loop.
@@ -61,7 +61,7 @@ at the repo root — read `plan_migration.md` first if it exists.
 
 - Small vertical slices: one coherent behaviour + its tests, reviewable in
   minutes. Open a **draft PR early** so CI runs while you work.
-- CI: `android-unit`, `android-e2e` (cold API-36 emulator), `backend-check`,
+- CI: `android-unit`, `android-e2e` (cold API-36 emulator),
   `penny-api-tests` (SQLite + Postgres), aggregated by `ci-ok` — the only required check. Merge only when green and
   the maintainer approves. Red CI on `main` comes before anything else.
 - PR body: behaviour changed (with source references), a Tests paragraph, a
