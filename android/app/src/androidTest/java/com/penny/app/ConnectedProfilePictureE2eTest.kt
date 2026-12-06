@@ -45,6 +45,10 @@ class ConnectedProfilePictureE2eTest {
      * Ordering fix: this rule is OUTER around the compose rule, so its finally
      * runs only after the inner compose statement has closed the activity.
      * The lateinit guard covers setup failing before the server exists.
+     *
+     * A shutdown failure is attached as suppressed when the test is already
+     * failing, so teardown can never hide the real assertion; when the test
+     * passed, the shutdown failure still propagates and stays visible.
      */
     @get:Rule
     val rules: RuleChain = RuleChain
@@ -52,10 +56,22 @@ class ConnectedProfilePictureE2eTest {
             override fun apply(base: Statement, description: Description): Statement =
                 object : Statement() {
                     override fun evaluate() {
+                        var primary: Throwable? = null
                         try {
                             base.evaluate()
+                        } catch (failure: Throwable) {
+                            primary = failure
+                            throw failure
                         } finally {
-                            if (::server.isInitialized) server.shutdown()
+                            if (::server.isInitialized) {
+                                try {
+                                    server.shutdown()
+                                } catch (shutdownFailure: Throwable) {
+                                    val existing = primary
+                                    if (existing == null) throw shutdownFailure
+                                    existing.addSuppressed(shutdownFailure)
+                                }
+                            }
                         }
                     }
                 }
