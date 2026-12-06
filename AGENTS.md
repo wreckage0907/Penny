@@ -5,20 +5,11 @@ Penny is a personal-finance app. This is a monorepo of self-contained components
 - `android/` — native Kotlin app (Jetpack Compose). The product going forward.
   **Open this directory in Android Studio, not the repo root.**
 - `backend/` — Python FastAPI. `backend/penny_api/` (FastAPI + Postgres; see its
-  README) serves every surface the app uses (slices B1–B7 in the LEDGER) and is
-  the backend. The legacy Firebase app was deleted once B1–B7 landed; git
-  history preserves it.
-- `mobile/` — the original Flutter app. **Read-only reference** during the
-  native migration; deleted once parity is reached.
+  README) serves every surface the app uses and is the backend. Git history and
+  the `flutter-final` tag preserve the migration record; the legacy Firebase
+  app was deleted once B1–B7 landed.
 - `scripts/`, `.githooks/`, `.github/workflows/` — the verification loop.
-- `docs/` — repo docs: `screenshots/` (permanent) and `migration/` (temporary;
-  deleted with `mobile/`).
-
-## Migration in progress (temporary section — remove when `mobile/` is deleted)
-
-All app work follows `docs/migration/PLAYBOOK.md` (the loop) and tracks parity in
-`docs/migration/LEDGER.md`. Session-handoff notes live in gitignored `plan_*` files
-at the repo root — read `plan_migration.md` first if it exists.
+- `docs/` — repo docs: `screenshots/` (permanent).
 
 ## Setup (once per clone)
 
@@ -47,8 +38,9 @@ at the repo root — read `plan_migration.md` first if it exists.
 - **Tests come with every change.** Logic → JVM tests with edge cases.
   Screens/flows → instrumented e2e in `app/src/androidTest/`. Bug fix → a test
   that fails without the fix.
-- Parity ports encode the Flutter behaviour **exactly, quirks included**.
-  Fixing an old bug is an explicit ledger decision, never a silent side effect.
+- Inherited Flutter behaviour and quirks are preserved unless a change is
+  deliberate and tested. The `flutter-final` tag is the historical behaviour
+  reference.
 - Never make a test pass by weakening it: no deleting tests, loosening
   assertions, `@Ignore`, or longer sleeps. If a test seems wrong, say why and ask.
 - Never get around the checks: no `git commit --no-verify`, no editing hooks
@@ -77,4 +69,3 @@ at the repo root — read `plan_migration.md` first if it exists.
 - Auth flows, Firebase config, secrets.
 - `applicationId`, signing, manifest permissions.
 - CI workflows, hooks, scripts (the loop itself).
-- Deleting or rewriting anything under `mobile/` before parity.

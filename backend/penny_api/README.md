@@ -2,8 +2,8 @@
 
 The Penny backend. It replaced the Firebase-backed app surface by surface
 (B1–B7); the legacy app was removed once the last slice landed — git history
-preserves it. The plan and every decision are in
-`docs/migration/LEDGER.md` ("Real stack: FastAPI + Postgres").
+preserves it. The migration decisions live in git history and the
+`flutter-final` tag; the wire contract is pinned by `penny_api/tests`.
 
 | Slice | Routes |
 |---|---|

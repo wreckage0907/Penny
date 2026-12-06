@@ -1,6 +1,6 @@
 
 ![alt text](Assets/image-2.png)
-<p>Penny is a cutting-edge personal finance app designed to empower users with financial knowledge and tools, all for free. Built using Flutter for a smooth cross-platform experience, Penny harnesses the power of Gemini AI to deliver personalized insights and assistance.</p>
+<p>Penny is a cutting-edge personal finance app designed to empower users with financial knowledge and tools, all for free. Built as a native Android app in Kotlin with Jetpack Compose and a FastAPI backend, Penny harnesses the power of Gemini AI to deliver personalized insights and assistance.</p>
 <h3><a>Feature demo of Penny just got released! you can view it on <img src="https://raw.githubusercontent.com/github/explore/d744245de144b89f3e3462949e08bfc91eda7fcf/topics/youtube/youtube.png" width=15> <a href="https://www.youtube.com/watch?v=-BfRU48kWQ0"> YouTube</a></a></h3>
 
 <h2>FEATURES</h2>
@@ -90,11 +90,9 @@
 <details>
    <summary><b>🐧 PREREQUISITES</b></summary>
    <ol>
-   <li><b>Flutter SDK</b></li>
-   <li><b>Android Studio</b></li>
-   <li><b>Python</b></li>
-   <li><b>Google Cloud Platform Account</b></li>
-   <li><b>Firebase</b></li>
+   <li><b>Android Studio</b> (with JDK 17)</li>
+   <li><b>Python 3</b></li>
+   <li><b>Docker</b> (for the local Postgres)</li>
    </ol>
 </details>
 
@@ -113,10 +111,9 @@ docker compose -f penny_api/docker-compose.yml up -d --wait
 PENNY_JWT_SECRET=dev-only-secret-at-least-32-characters \
   penny_api/.venv/bin/uvicorn penny_api.main:create_app --factory --host 0.0.0.0 --port 8000</code></pre>
       <li><b>Optional:</b> add <code>GEMINI_API_KEY</code> to the gitignored repo-root <code>.env</code> and source it before uvicorn to enable Penny AI (see <code>backend/penny_api/README.md</code>).</li>
-      <li><b>Navigate to the mobile directory and run </b></li>
-      <pre><code> flutter pub get</code></pre>
-      <li><b>Run this in another terminal at the mobile directory</b></li>
-      <pre><code>flutter run</code></pre>
+      <li><b>Open <code>android/</code> in Android Studio</b> (setup notes in <code>AGENTS.md</code>)</li>
+      <li><b>Build, install and launch the app on the emulator</b></li>
+      <pre><code>scripts/run.sh</code></pre>
    </ol>
 </details>
 <details>

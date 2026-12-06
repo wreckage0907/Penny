@@ -1,6 +1,6 @@
 #!/bin/sh -e
 # Build, unit-test, install and launch the native app on the emulator.
-# The "run it" step of the migration loop.
+# The "run it" step of the verification loop.
 cd "$(dirname "$0")/.."
 . scripts/env.sh
 
