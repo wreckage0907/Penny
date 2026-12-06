@@ -69,6 +69,33 @@ class PlanMathTest {
     }
 
     @Test
+    fun `an income-only month is not an empty month`() {
+        val incomeOnly = PlanMath.summary(PlanMonth(5_000.0, emptyMap(), 0.0, 0.0))
+        assertTrue(PlanMath.isIncomeOnly(incomeOnly))
+        assertFalse(PlanMath.isIncomeOnly(PlanMath.summary(PlanMonth(0.0, emptyMap(), 0.0, 0.0))))
+        assertFalse(PlanMath.isIncomeOnly(PlanMath.summary(demoMonth())))
+        assertFalse(PlanMath.isIncomeOnly(PlanMath.summary(PlanMonth(0.0, demoCategories, 0.0, 0.0))))
+    }
+
+    @Test
+    fun `the plan footnote names the SIP deduction instead of implying a sum`() {
+        assertEquals(
+            "₹36,550 unallocated after ₹17,000 recorded as SIP. " +
+                "The Needs budget has ₹18,700 left; the Wants budget has ₹17,850 left.",
+            PlanMath.unallocatedNote(PlanMath.summary(demoMonth())),
+        )
+        assertEquals(
+            "₹34,400 unallocated after ₹17,000 recorded as SIP and ₹2,150 moved to goals. " +
+                "The Needs budget has ₹18,700 left; the Wants budget has ₹17,850 left.",
+            PlanMath.unallocatedNote(PlanMath.summary(demoMonth().copy(goalAllocated = 2_150.0))),
+        )
+        assertEquals(
+            "₹53,550 unallocated. The Needs budget has ₹18,700 left; the Wants budget has ₹17,850 left.",
+            PlanMath.unallocatedNote(PlanMath.summary(demoMonth().copy(sipRecorded = 0.0))),
+        )
+    }
+
+    @Test
     fun `ranked categories order by amount, largest first`() {
         val ranked = PlanMath.rankedCategories(demoMonth())
         assertEquals(

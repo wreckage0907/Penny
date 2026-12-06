@@ -27,6 +27,14 @@ class HomeGreetingTest {
     }
 
     @Test
+    fun `the header claims a recorded SIP only when one exists, with its amount`() {
+        assertEquals("Nov 2026", HomeLogic.headerSub("Nov 2026", 0.0))
+        assertEquals("Nov 2026", HomeLogic.headerSub("Nov 2026", null))
+        assertEquals("Nov 2026", HomeLogic.headerSub("Nov 2026", -1.0))
+        assertEquals("Nov 2026 · ₹17,000 SIP recorded", HomeLogic.headerSub("Nov 2026", 17_000.0))
+    }
+
+    @Test
     fun `the demo learn journey matches frame 09`() {
         val state = LearnStores.demo(LocalDate.of(2026, 11, 26))
         assertEquals(240, state.coins)

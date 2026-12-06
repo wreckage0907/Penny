@@ -67,6 +67,12 @@ class BudgetE2eTest {
         compose.onNodeWithTag("plan-sip-actual").assertTextEquals("₹17,000 recorded")
         assertTrue(compose.onAllNodesWithTextExists("100% · goal met"))
         assertTrue(compose.onAllNodesWithTextExists("₹36,550 unallocated", substring = true))
+        assertTrue(
+            compose.onAllNodesWithTextExists(
+                "₹36,550 unallocated after ₹17,000 recorded as SIP. " +
+                    "The Needs budget has ₹18,700 left; the Wants budget has ₹17,850 left.",
+            ),
+        )
         assertTrue(compose.onAllNodesWithTextExists("Unspent cash is not counted until you record an allocation."))
 
         // Frame 08's corrected illustrations: 7% ₹29.6L · 10% ₹35.1L · 12% ₹39.5L.
@@ -155,5 +161,26 @@ class BudgetE2eTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTextExists("Nothing logged for Oct 2026") }
         compose.onNodeWithTag("budget-next").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTextExists("₹31,450") }
+    }
+
+    @Test
+    fun incomeWithoutExpensesIsNotCalledNothingLogged() {
+        boot()
+        compose.onNodeWithTag("budget-prev").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTagExists("budget-empty") }
+        compose.onNodeWithTag("budget-empty-title").assertTextEquals("Nothing logged for Oct 2026")
+
+        compose.onNodeWithTag("budget-empty-income").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTagExists("income-sheet") }
+        compose.onNodeWithTag("income-amount-input").performTextInput("5000")
+        compose.waitForIdle() // apply the typed value before the click reads it
+        compose.onNodeWithTag("income-save").performClick()
+
+        compose.waitUntil(10_000) { compose.onAllNodesWithTextExists("No expenses yet in Oct 2026") }
+        compose.onNodeWithTag("budget-empty-title").assertTextEquals("No expenses yet in Oct 2026")
+        assertTrue(compose.onAllNodesWithTextExists("₹5,000 income is logged", substring = true))
+        // The empty-month card still offers both entry points.
+        compose.onNodeWithTag("budget-empty-add").assertIsDisplayed()
+        compose.onNodeWithTag("budget-empty-income").assertIsDisplayed()
     }
 }

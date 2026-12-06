@@ -52,6 +52,19 @@ class ProfileExtrasTest {
             listOf("18 Nov transactions and all other finance data", "Profile details"),
             ProfileExtras.deleteImpact(18, "Nov", 0, 0, 0, 0, hasPhoto = false, aiThreadCount = 0),
         )
+        // One is singular; zero stays plural.
+        assertEquals(
+            listOf(
+                "1 Nov transaction and all other finance data",
+                "Course progress, streaks, badges, and 1 coin",
+                "Profile details",
+            ),
+            ProfileExtras.deleteImpact(1, "Nov", 1, 0, 0, 1, hasPhoto = false, aiThreadCount = 0),
+        )
+        assertEquals(
+            listOf("0 Nov transactions and all other finance data", "Profile details"),
+            ProfileExtras.deleteImpact(0, "Nov", 0, 0, 0, 0, hasPhoto = false, aiThreadCount = 0),
+        )
     }
 
     @Test

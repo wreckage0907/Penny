@@ -107,8 +107,8 @@ object AiReplies {
 
     fun assumption(context: AiContext): String {
         val savings = diningSwapSavings(context)
-        return "Assumption you can edit: your ${context.cardDiningCount} card dining transactions " +
-            "average ${Inr.plain(context.cardDiningAvg)}. If home meals cost ${Inr.plain(HOME_MEAL_COST)} " +
+        return "Assumption you can edit: your ${Plurals.of(context.cardDiningCount, "card dining transaction")} " +
+            "averaging ${Inr.plain(context.cardDiningAvg)}. If home meals cost ${Inr.plain(HOME_MEAL_COST)} " +
             "each instead, estimated savings are ${Inr.plain(savings)}. Actual savings will vary."
     }
 

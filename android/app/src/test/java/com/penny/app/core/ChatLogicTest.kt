@@ -113,7 +113,11 @@ class ChatLogicTest {
         val cheap = demoContext().copy(cardDiningAvg = 500.0)
         assertEquals(0.0, AiReplies.diningSwapSavings(cheap), 0.0) // never negative
         assertTrue(
-            AiReplies.assumption(demoContext()).contains("2 card dining transactions average ₹1,975"),
+            AiReplies.assumption(demoContext()).contains("2 card dining transactions averaging ₹1,975"),
+        )
+        assertTrue(
+            AiReplies.assumption(demoContext().copy(cardDiningCount = 1))
+                .contains("1 card dining transaction averaging"),
         )
     }
 

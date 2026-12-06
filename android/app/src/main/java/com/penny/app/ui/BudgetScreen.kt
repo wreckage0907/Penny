@@ -64,6 +64,7 @@ import com.penny.app.core.Inr
 import com.penny.app.core.PlanMath
 import com.penny.app.core.PlanMonth
 import com.penny.app.core.PlanSummary
+import com.penny.app.core.Plurals
 import com.penny.app.core.QuickLog
 import com.penny.app.core.SipIllustration
 import com.penny.app.core.TxDetail
@@ -213,6 +214,7 @@ fun BudgetScreen(
                 } else if (current.txCount == 0) {
                     EmptyMonth(
                         label = PlanMath.monthLabel(year, month),
+                        plan = current.plan,
                         onAdd = { quickLog = QuickLogOpen(null, null) },
                         onIncome = { incomeOpen = true },
                     )
@@ -366,7 +368,7 @@ private fun Segment(selected: Int, onSelect: (Int) -> Unit) {
 private fun OfflineBanner(txCount: Int, label: String, onRetry: () -> Unit) {
     Column(Modifier.padding(top = 14.dp).tag("budget-offline")) {
         Notice(
-            "Offline. Showing $txCount saved transactions from $label at ${LocalTime.now().toString().take(5)}. " +
+            "Offline. Showing ${Plurals.of(txCount, "saved transaction")} from $label at ${LocalTime.now().toString().take(5)}. " +
                 "New entries stay on this device until you reconnect.",
             Modifier, NoticeKind.GOLD, icon = Icons.Filled.Wifi,
             boldParts = listOf("Offline."),
@@ -393,15 +395,25 @@ private fun LoadingSummary() {
 // ── empty month ───────────────────────────────────────────────────────────
 
 @Composable
-private fun EmptyMonth(label: String, onAdd: () -> Unit, onIncome: () -> Unit) {
+private fun EmptyMonth(label: String, plan: PlanSummary, onAdd: () -> Unit, onIncome: () -> Unit) {
+    val incomeOnly = PlanMath.isIncomeOnly(plan)
     CardBox(Modifier.padding(top = 14.dp), soft = true, tag = "budget-empty") {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Nothing logged for $label", style = PennyType.section)
             Text(
-                "Add an expense or your monthly income and the plan, categories, and donut build themselves.",
+                if (incomeOnly) "No expenses yet in $label" else "Nothing logged for $label",
+                style = PennyType.section,
+                modifier = Modifier.tag("budget-empty-title"),
+            )
+            Text(
+                if (incomeOnly) {
+                    "${Inr.plain(plan.income)} income is logged. Add an expense and the categories, donut, " +
+                        "and 50/30/20 plan build themselves."
+                } else {
+                    "Add an expense or your monthly income and the plan, categories, and donut build themselves."
+                },
                 color = PennyPalette.muted,
                 style = PennyType.secondaryPlain,
-                modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
+                modifier = Modifier.padding(top = 8.dp, bottom = 14.dp).tag("budget-empty-body"),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PennyButton("Add Expense", onAdd, Modifier.weight(1f), tag = "budget-empty-add")
@@ -424,7 +436,7 @@ private fun SpendingTab(data: MonthData, onCategory: (String) -> Unit) {
                     }
                 },
                 centerAmount = Inr.plain(data.plan.spent),
-                centerLabel = "${data.txCount} items",
+                centerLabel = Plurals.of(data.txCount, "item"),
                 modifier = Modifier.tag("budget-donut"),
             )
             Column(Modifier.weight(1f)) {
@@ -440,13 +452,13 @@ private fun SpendingTab(data: MonthData, onCategory: (String) -> Unit) {
             }
         }
     }
-    SectionHead("By Category") { Tag("${data.ranked.size} categories") }
+    SectionHead("By Category") { Tag(Plurals.of(data.ranked.size, "category", "categories")) }
     CardBox(tag = "budget-categories") {
         Column {
             data.ranked.forEachIndexed { i, (category, total) ->
                 SpendRow(
                     name = category,
-                    meta = "${total.second} transactions",
+                    meta = Plurals.of(total.second, "transaction"),
                     amount = Inr.spent(total.first),
                     dot = Color(BudgetCategories.COLORS[category] ?: 0xFFA35555),
                     onClick = { onCategory(category) },
@@ -561,11 +573,10 @@ private fun PlanTab(data: MonthData) {
         tag = "plan-sip",
     )
     Notice(
-        "${Inr.plain(plan.unallocated)} unallocated. ${Inr.plain(plan.needs.remainder)} Needs remainder + " +
-            "${Inr.plain(plan.wants.remainder)} Wants remainder.",
+        PlanMath.unallocatedNote(plan),
         Modifier.padding(top = 12.dp), NoticeKind.POS,
         icon = Icons.Filled.Check,
-        boldParts = listOf("${Inr.plain(plan.unallocated)} unallocated."),
+        boldParts = listOf("${Inr.plain(plan.unallocated)} unallocated"),
         tag = "plan-unallocated",
     )
     SipCard(plan)
@@ -935,7 +946,7 @@ private fun CategorySheet(
                         )
                     }
                     Text(
-                        "${rows.size} transactions · ${PlanMath.monthLabel(year, month)} · ${Inr.share1(total, monthSpend)} of spend",
+                        "${Plurals.of(rows.size, "transaction")} · ${PlanMath.monthLabel(year, month)} · ${Inr.share1(total, monthSpend)} of spend",
                         color = PennyPalette.muted,
                         style = PennyType.meta,
                     )
@@ -992,7 +1003,7 @@ private fun CategorySheet(
                         Modifier.padding(top = 14.dp).tag("category-quick-add"),
                     )
                 }
-                Hint("All ${rows.size} rows sum to ${Inr.plain(total)}. Long lists scroll here while Quick Log stays fixed.")
+                Hint("${Plurals.of(rows.size, "row")} in this category, totalling ${Inr.plain(total)}. Long lists scroll here while Quick Log stays fixed.")
             }
         }
     }

@@ -7,7 +7,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import com.penny.app.core.LearnState
 import com.penny.app.ui.PennyApp
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -60,6 +62,9 @@ class HomeE2eTest {
     @Test
     fun aFreshAccountSeesTheFirstRunStateNotFakeNumbers() {
         val services = PennyServices.fakes()
+        // The demo world shares one learn journey; a genuinely fresh account
+        // has no completed lessons, so the shortcut starts at Lesson 1.
+        runBlocking { services.learn.set(LearnState()) }
         compose.setContent { PennyApp(services) }
 
         // Sign up a brand-new user with an empty month.
@@ -78,6 +83,11 @@ class HomeE2eTest {
         compose.onNodeWithTag("home-empty").assertIsDisplayed()
         assertTrue(compose.onAllNodesWithTextExists("No activity yet"))
         assertTrue(compose.onAllNodesWithTextExists("Empty is not an error", substring = true))
+        // The learning card is derived from the real course seam + learn state,
+        // not the old hard-coded "The 50/30/20 Rule".
+        compose.waitUntil(5_000) { compose.onAllNodesWithTextExists("What is personal finance") }
+        assertTrue(compose.onAllNodesWithTextExists("Lesson 1 of 8 · 4 min · 🎧"))
+        assertTrue(compose.onAllNodesWithTextExists("Start Lesson 1"))
         compose.onNodeWithTag("home-empty-lesson").assertIsDisplayed()
         compose.onNodeWithTag("home-empty-add").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTagExists("budget-page") }

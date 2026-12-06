@@ -59,6 +59,7 @@ import com.penny.app.core.McqChapters
 import com.penny.app.core.McqQuestion
 import com.penny.app.core.PlanMath
 import com.penny.app.core.PlanMonth
+import com.penny.app.core.Plurals
 import com.penny.app.core.QuizSession
 import com.penny.app.core.QuizText
 import com.penny.app.core.Speech
@@ -112,7 +113,7 @@ fun LearnScreen(
         ) {
             Row(Modifier.padding(top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Learn", style = PennyType.phoneTitle, modifier = Modifier.weight(1f).tag("learn-title"))
-                Tag("🔥 ${learn.streakDays} days", kind = TagKind.GOLD, tag = "learn-streak")
+                Tag("🔥 ${Plurals.of(learn.streakDays, "day")}", kind = TagKind.GOLD, tag = "learn-streak")
                 Tag("◈ ${learn.coins}", Modifier.padding(start = 8.dp), tag = "learn-coins")
             }
             Row(
@@ -176,7 +177,7 @@ fun LearnScreen(
                                     meta = when (status) {
                                         LearnRules.LessonStatus.COMPLETED -> "Completed · +${LearnRules.LESSON_COINS} ◈ earned · Review"
                                         LearnRules.LessonStatus.CURRENT -> "4 min · TTS · +${LearnRules.LESSON_COINS} ◈ on first completion"
-                                        LearnRules.LessonStatus.LOCKED -> "Complete Lesson $completed to unlock"
+                                        LearnRules.LessonStatus.LOCKED -> LearnRules.unlockHint(learn, unit)
                                     },
                                     current = status == LearnRules.LessonStatus.CURRENT,
                                     actionLabel = "Start Lesson ${i + 1}",
@@ -821,7 +822,7 @@ fun ResultsScreen(
                 )
                 Text(if (badgeEarned) "$unitLabel Badge earned" else "$unitLabel quiz complete", style = PennyType.section)
                 Text(
-                    "You answered ${outcome?.correct ?: 0} questions correctly. Your best score is saved.",
+                    "You answered ${Plurals.of(outcome?.correct ?: 0, "question")} correctly. Your best score is saved.",
                     color = PennyPalette.muted,
                     style = PennyType.secondaryPlain,
                     modifier = Modifier.padding(top = 6.dp),
@@ -841,7 +842,7 @@ fun ResultsScreen(
         )
         SectionHead("What happens next?")
         ListGroup {
-            ListRow("Review answers", onClick = { navigate("quiz/$unit?review=true") }, value = "${outcome?.total ?: LearnRules.QUIZ_QUESTIONS} questions", tag = "results-review")
+            ListRow("Review answers", onClick = { navigate("quiz/$unit?review=true") }, value = Plurals.of(outcome?.total ?: LearnRules.QUIZ_QUESTIONS, "question"), tag = "results-review")
             ListDivider()
             val nextUnit = units.getOrNull(units.indexOf(unit) + 1)
             if (nextUnit != null) {

@@ -168,6 +168,38 @@ object LearnRules {
     fun progressShare(state: LearnState, unit: String): Int =
         completedCount(state, unit) * 100 / LESSONS_PER_UNIT
 
+    /**
+     * Next stop on the path: lessons complete in order, so the current one
+     * is completed + 1. All eight done clamps to the last lesson (review),
+     * which is what Home's shortcut and the Learn path show.
+     */
+    fun nextLessonIndex(state: LearnState, unit: String): Int =
+        completedCount(state, unit).coerceIn(0, LESSONS_PER_UNIT - 1)
+
+    /** Frame 09's locked-stop meta: "Complete Lesson 3 to unlock" for 2 done. */
+    fun unlockHint(state: LearnState, unit: String): String =
+        "Complete Lesson ${completedCount(state, unit) + 1} to unlock"
+
+    /** A Home lesson shortcut (frame 04 / S03), derived from the live journey. */
+    data class LessonCard(val unit: String, val index: Int, val number: Int, val title: String, val meta: String)
+
+    /**
+     * The next lesson's real number and title. Titles come from the course
+     * seam; when it is unavailable the card degrades to "Lesson N" rather
+     * than inventing content (the old card hard-coded "The 50/30/20 Rule").
+     */
+    fun nextLessonCard(state: LearnState, unit: String, titles: List<String>): LessonCard {
+        val index = nextLessonIndex(state, unit)
+        val number = index + 1
+        return LessonCard(
+            unit = unit,
+            index = index,
+            number = number,
+            title = titles.getOrNull(index)?.takeIf { it.isNotBlank() } ?: "Lesson $number",
+            meta = "Lesson $number of $LESSONS_PER_UNIT · 4 min · 🎧",
+        )
+    }
+
     /** Lesson display state for one stop on the path (frame 09). */
     enum class LessonStatus { COMPLETED, CURRENT, LOCKED }
     fun lessonStatus(state: LearnState, unit: String, index: Int): LessonStatus {
