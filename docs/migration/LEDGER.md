@@ -127,8 +127,6 @@ clone); that is a separate decision if it's ever wanted.
 **Status (2026-12-06): every surface the app uses is on the Penny API.**
 Connected mode (`penny.apiUrl` set) has no fakes left; the demo world (blank
 url) stays all-fake by design. Not done, each its own decision:
-- **Legacy backend** (`backend/main.py`, `routers/`) is still in the repo as
-  reference; deleting it (and its `backend-check` CI job) is ask-first.
 - **Data:** Firestore users and the Storage lessons are not migrated (no
   service-account key in this clone). The API serves the app's former sample
   lessons and question bank (`backend/penny_api/content/`).
@@ -145,6 +143,24 @@ url) stays all-fake by design. Not done, each its own decision:
   the "Lesson {completed+1}" fix, the Learn-derived Home lesson card, plurals
   (including "−₹0"), and the Plan footnote. The hard-coded stock price card
   remains a preserved Flutter quirk. See "Walkthrough UI fixes" above.
+
+**Legacy backend deletion (2026-12-06, maintainer delegated the call;
+deployment and email delivery explicitly out of scope for this set).**
+- Deleted the legacy Firebase app: `backend/main.py`, `news_api.py`,
+  `requirements.txt`, `Dockerfile`, `render.yaml`, `.dockerignore`, `.DS_Store`,
+  `env.example`, `README.md`, `backend/database/`, `backend/schema/` and
+  `backend/routers/` (25 tracked files, including the PDF). Git history
+  preserves every one. Nothing under `backend/penny_api/` imported those
+  modules, so this was a pure removal, not a migration.
+- Removed the `backend-check` CI job (it only ran `compileall` over the legacy
+  tree) and dropped it from `ci-ok`'s `needs`. The `changes` backend filter
+  stays because `penny-api-tests` still uses it.
+- Still pending, each blocked on credentials/config not in this clone or on a
+  separate decision: Firestore user / Storage lesson data migration; Google /
+  Phone sign-in; deployment/hosting (plus a migrations tool instead of
+  `create_all`, and a release-build apiUrl); emailing password-reset codes
+  (dev logs them on the server). The `ConnectedProfilePictureE2eTest` teardown
+  flake is the next slice.
 
 **B1 decisions:**
 - **Contract preserved.** Paths, bodies, status codes, `"404: …"` details sent
