@@ -17,12 +17,15 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import okio.Buffer
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
 
 /**
  * Backend slice B5 on device: a photo picked in Edit Profile is shrunk to an
@@ -31,8 +34,49 @@ import org.junit.Test
  */
 class ConnectedProfilePictureE2eTest {
 
+    private val compose = createComposeRule()
+
+    /**
+     * JUnit rules wrap @Before/@After, so an @After shutdown ran while the
+     * compose rule's activity — and the app's in-flight image request — was
+     * still alive. MockWebServer then waited on a busy queue ("Gave up waiting
+     * for queue to shut down" on PR #37 and PR #38, attempt 1).
+     *
+     * Ordering fix: this rule is OUTER around the compose rule, so its finally
+     * runs only after the inner compose statement has closed the activity.
+     * The lateinit guard covers setup failing before the server exists.
+     *
+     * A shutdown failure is attached as suppressed when the test is already
+     * failing, so teardown can never hide the real assertion; when the test
+     * passed, the shutdown failure still propagates and stays visible.
+     */
     @get:Rule
-    val compose = createComposeRule()
+    val rules: RuleChain = RuleChain
+        .outerRule(object : TestRule {
+            override fun apply(base: Statement, description: Description): Statement =
+                object : Statement() {
+                    override fun evaluate() {
+                        var primary: Throwable? = null
+                        try {
+                            base.evaluate()
+                        } catch (failure: Throwable) {
+                            primary = failure
+                            throw failure
+                        } finally {
+                            if (::server.isInitialized) {
+                                try {
+                                    server.shutdown()
+                                } catch (shutdownFailure: Throwable) {
+                                    val existing = primary
+                                    if (existing == null) throw shutdownFailure
+                                    existing.addSuppressed(shutdownFailure)
+                                }
+                            }
+                        }
+                    }
+                }
+        })
+        .around(compose)
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private lateinit var server: MockWebServer
@@ -73,11 +117,6 @@ class ConnectedProfilePictureE2eTest {
             }
         }
         server.start()
-    }
-
-    @After
-    fun tearDown() {
-        server.shutdown()
     }
 
     private fun json(code: Int, body: String) =

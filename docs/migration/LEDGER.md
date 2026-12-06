@@ -136,10 +136,6 @@ url) stays all-fake by design. Not done, each its own decision:
   hosting, no migrations tool (`create_all`), release builds have no apiUrl.
 - **Auth gaps:** Google / Phone OTP say "not available yet"; password-reset
   codes are logged on the server, not emailed.
-- **Known CI flake:** `ConnectedProfilePictureE2eTest` once failed in
-  teardown on main ("Gave up waiting for queue to shut down": the compose rule
-  outlives `@After`, so the app can still have a request open while
-  MockWebServer shuts down). Changing the teardown is ask-first.
 - **UI findings** from the 2026-12-05 walkthrough were fixed on 2026-12-06
   (`fix/walkthrough-ui-findings`): truthful Home header/Budget empty state,
   the "Lesson {completed+1}" fix, the Learn-derived Home lesson card, plurals
@@ -481,6 +477,16 @@ backend migration"). Replaces the legacy `/prof` routes on Firebase Storage:
   The wait is bounded (15 s, `CONTEXT_WAIT_MS`): a month that never loads
   ends in the Retry notice instead of an endless "thinking" (OpenCode
   review; pinned by `aQuestionWaitingForAMonthThatNeverLoadsOffersRetry`).
+- **CI flake fix (2026-12-06): `ConnectedProfilePictureE2eTest` teardown.**
+  The `@After` `server.shutdown()` ran inside the compose rule's statement, so
+  the test activity — and Coil's in-flight signed-link image load over OkHttp —
+  was still alive while MockWebServer waited for its queue to drain ("Gave up
+  waiting for queue to shut down"). Observed on PR #37 attempt 1 and PR #38
+  attempt 1; both passed on the retry. Shutdown now runs from an outer
+  `RuleChain` rule whose `finally` executes only after the inner compose rule
+  has closed its activity, with a lateinit guard for setup failures. No
+  assertion, sleep, retry or exception swallowing changed. Three consecutive
+  local runs pass; cold CI runs are the real evidence for a flake fix.
 
 **B6 decisions** (maintainer, 2026-12-05: "just keep the old course content
 for now and mcq question and start that migration"). Replaces the legacy
