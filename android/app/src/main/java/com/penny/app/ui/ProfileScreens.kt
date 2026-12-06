@@ -143,7 +143,7 @@ fun ProfileScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                         Avatar(initials, avatarUrl, size = 64, tag = "profile-avatar")
                         Column(Modifier.weight(1f)) {
-                            Text(fullName ?: "—", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.W800), modifier = Modifier.tag("profile-fullname"))
+                            Text(fullName ?: "—", style = TextStyle(fontFamily = PennyFonts, fontSize = 18.sp, fontWeight = FontWeight.W800), modifier = Modifier.tag("profile-fullname"))
                             Text(
                                 "@${username ?: ""} · $email",
                                 color = PennyPalette.muted,
@@ -201,7 +201,7 @@ fun ProfileScreen(
                 Text(
                     "Delete Account",
                     color = PennyPalette.neg,
-                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W800),
+                    style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W800),
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
             }
@@ -230,7 +230,7 @@ fun ProfileScreen(
                     .padding(10.dp)
                     .tag("export-csv"),
             ) {
-                Text(csv, style = TextStyle(fontSize = 11.sp, lineHeight = 16.sp))
+                Text(csv, style = TextStyle(fontFamily = PennyFonts, fontSize = 11.sp, lineHeight = 16.sp))
             }
             PennyButton("Done", { exportOpen = false }, Modifier.padding(top = 12.dp), tag = "export-close")
         }
@@ -254,7 +254,7 @@ private fun SectionLabel(text: String) {
     Text(
         text.uppercase(),
         color = PennyPalette.muted,
-        style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.W800, letterSpacing = 1.sp),
+        style = TextStyle(fontFamily = PennyFonts, fontSize = 11.sp, fontWeight = FontWeight.W800, letterSpacing = 1.sp),
         modifier = Modifier.padding(top = 20.dp, start = 3.dp, bottom = 8.dp),
     )
 }
@@ -354,7 +354,7 @@ private fun DeleteAccountModal(
         Text(
             "This cannot be undone. The following will be permanently deleted:",
             color = PennyPalette.muted,
-            style = TextStyle(fontSize = 13.sp, lineHeight = 20.sp),
+            style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, lineHeight = 20.sp),
             modifier = Modifier.padding(top = 10.dp),
         )
         ProfileExtras.deleteImpact(
@@ -367,7 +367,7 @@ private fun DeleteAccountModal(
             hasPhoto = hasPhoto,
             aiThreadCount = 0,
         ).forEach { line ->
-            Text("• $line", color = PennyPalette.muted, style = TextStyle(fontSize = 13.sp, lineHeight = 20.sp))
+            Text("• $line", color = PennyPalette.muted, style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, lineHeight = 20.sp))
         }
         Field(
             "Confirm your password", password, { password = it; error = null },
@@ -591,7 +591,7 @@ fun EditProfileScreen(services: PennyServices, onBack: () -> Unit, saved: () -> 
             Text(
                 "Your edits have not been saved.",
                 color = PennyPalette.muted,
-                style = TextStyle(fontSize = 13.sp, lineHeight = 20.sp),
+                style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, lineHeight = 20.sp),
                 modifier = Modifier.padding(top = 10.dp),
             )
             Notice("Keep editing to save them, or discard them to return to Profile.", Modifier.padding(top = 12.dp))

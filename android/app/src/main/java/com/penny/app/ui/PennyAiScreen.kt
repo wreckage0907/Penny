@@ -210,7 +210,7 @@ fun PennyAiScreen(services: PennyServices, navigate: (String) -> Unit) {
                 ChatLogic.TITLE,
                 onBack = { navigate(tabRoute(PennyTab.HOME)) },
                 leading = {
-                    Text("◉", color = PennyPalette.brand, style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.W900))
+                    Text("◉", color = PennyPalette.brand, style = TextStyle(fontFamily = PennyFonts, fontSize = 18.sp, fontWeight = FontWeight.W900))
                 },
                 trailing = {
                     PillBtn(
@@ -291,7 +291,7 @@ fun PennyAiScreen(services: PennyServices, navigate: (String) -> Unit) {
                     onValueChange = { input = it },
                     singleLine = true,
                     placeholder = { Text(ChatLogic.HINT, color = PennyPalette.muted, style = PennyType.secondaryPlain) },
-                    textStyle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.W600),
+                    textStyle = TextStyle(fontFamily = PennyFonts, fontSize = 14.sp, fontWeight = FontWeight.W600),
                     modifier = Modifier.fillMaxWidth().testTag("ai-input"),
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -349,7 +349,7 @@ private fun Bubble(text: String, mine: Boolean, tag: String) {
         Text(
             text,
             color = if (mine) PennyPalette.surface else PennyPalette.ink,
-            style = TextStyle(fontSize = 14.sp, lineHeight = 22.sp),
+            style = TextStyle(fontFamily = PennyFonts, fontSize = 14.sp, lineHeight = 22.sp),
             modifier = Modifier
                 .tag(tag)
                 .clip(shape)
@@ -375,7 +375,7 @@ private fun AiBubble(text: String, note: String, tag: String) {
         )
         Bubble(text, mine = false, tag = tag)
         if (note.isNotEmpty()) {
-            Text(note, color = PennyPalette.muted, style = TextStyle(fontSize = 11.sp), modifier = Modifier.padding(start = 2.dp, top = 2.dp))
+            Text(note, color = PennyPalette.muted, style = TextStyle(fontFamily = PennyFonts, fontSize = 11.sp), modifier = Modifier.padding(start = 2.dp, top = 2.dp))
         }
     }
 }
@@ -386,7 +386,7 @@ private fun PendingBubble(note: String) {
         Text("PENNY AI", color = PennyPalette.muted, style = PennyType.eyebrow)
         Text(
             AiReplies.THINKING,
-            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.W800),
+            style = TextStyle(fontFamily = PennyFonts, fontSize = 14.sp, fontWeight = FontWeight.W800),
             modifier = Modifier
                 .tag("ai-pending")
                 .clip(RoundedCornerShape(17.dp))
@@ -397,7 +397,7 @@ private fun PendingBubble(note: String) {
         Text(
             AiReplies.THINKING_NOTE,
             color = PennyPalette.muted,
-            style = TextStyle(fontSize = 11.sp),
+            style = TextStyle(fontFamily = PennyFonts, fontSize = 11.sp),
             modifier = Modifier.padding(start = 2.dp, top = 2.dp),
         )
         Skeleton(Modifier.padding(top = 10.dp, start = 2.dp).widthIn(max = 220.dp).height(12.dp))
@@ -438,7 +438,7 @@ private fun ActionCard(
                 boldParts = listOf("No money moves at your bank."),
             )
             if (error != null) {
-                Text(error, color = PennyPalette.neg, style = TextStyle(fontSize = 13.sp), modifier = Modifier.padding(top = 8.dp).tag("ai-action-error"))
+                Text(error, color = PennyPalette.neg, style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp), modifier = Modifier.padding(top = 8.dp).tag("ai-action-error"))
             }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PennyButton("Cancel", onCancel, Modifier.weight(1f), kind = BtnKind.SECONDARY, tag = "ai-action-cancel")
@@ -451,8 +451,8 @@ private fun ActionCard(
 @Composable
 private fun ActionRow(label: String, value: String) {
     Row(Modifier.padding(vertical = 6.dp)) {
-        Text(label, color = PennyPalette.muted, style = TextStyle(fontSize = 13.sp))
+        Text(label, color = PennyPalette.muted, style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp))
         Spacer(Modifier.weight(1f))
-        Text(value, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W800).merge(MoneyStyle))
+        Text(value, style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W800).merge(MoneyStyle))
     }
 }

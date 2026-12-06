@@ -65,7 +65,7 @@ import coil.compose.AsyncImage
  */
 
 /** Money text uses tabular figures (artboard "Rules" legend). */
-val MoneyStyle = TextStyle(fontFeatureSettings = "tnum")
+val MoneyStyle = TextStyle(fontFamily = PennyFonts, fontFeatureSettings = "tnum")
 
 internal fun Modifier.tag(name: String?): Modifier = if (name == null) this else testTag(name)
 
@@ -110,7 +110,7 @@ fun PennyButton(
         Text(
             text,
             color = fg,
-            style = TextStyle(fontSize = if (small) 13.sp else 14.sp, fontWeight = FontWeight.W800),
+            style = TextStyle(fontFamily = PennyFonts, fontSize = if (small) 13.sp else 14.sp, fontWeight = FontWeight.W800),
         )
     }
 }
@@ -167,7 +167,7 @@ fun PillBtn(
     Text(
         text,
         color = fg,
-        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W800),
+        style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W800),
         modifier = modifier
             .tag(tag)
             .clip(PennyShape.pill)
@@ -185,7 +185,7 @@ fun TextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, t
     Text(
         text,
         color = PennyPalette.brand,
-        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W800),
+        style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W800),
         modifier = modifier
             .tag(tag)
             .clip(RoundedCornerShape(8.dp))
@@ -210,7 +210,7 @@ fun Tag(text: String, modifier: Modifier = Modifier, kind: TagKind = TagKind.PLA
     Text(
         text,
         color = fg,
-        style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.W800),
+        style = TextStyle(fontFamily = PennyFonts, fontSize = 11.sp, fontWeight = FontWeight.W800),
         modifier = modifier
             .tag(tag)
             .clip(PennyShape.pill)
@@ -372,7 +372,7 @@ fun TextDivider(text: String) {
         Text(
             text.uppercase(),
             color = PennyPalette.muted,
-            style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.W800, letterSpacing = 0.8.sp),
+            style = TextStyle(fontFamily = PennyFonts, fontSize = 11.sp, fontWeight = FontWeight.W800, letterSpacing = 0.8.sp),
         )
         Box(Modifier.weight(1f).height(1.dp).background(PennyPalette.ink.copy(alpha = 0.10f)))
     }
@@ -434,7 +434,7 @@ fun ListRow(
     ) {
         Text(key, style = PennyType.secondary, modifier = Modifier.weight(1f))
         if (value != null) {
-            Text(value, color = PennyPalette.muted, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W700))
+            Text(value, color = PennyPalette.muted, style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W700))
         }
         Icon(
             Icons.Filled.ChevronRight,
@@ -485,7 +485,7 @@ fun Field(
         Text(
             label,
             color = PennyPalette.ink,
-            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W800),
+            style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W800),
             modifier = Modifier.padding(start = 2.dp, bottom = 7.dp),
         )
         Row(
@@ -512,7 +512,7 @@ fun Field(
                 placeholder = if (placeholder != null) {
                     { Text(placeholder, color = PennyPalette.muted, style = PennyType.secondaryPlain) }
                 } else null,
-                textStyle = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.W600, color = PennyPalette.ink),
+                textStyle = TextStyle(fontFamily = PennyFonts, fontSize = 14.sp, fontWeight = FontWeight.W600, color = PennyPalette.ink),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     keyboardType = if (keyboardDecimal) KeyboardType.Decimal else KeyboardType.Text,
                 ),
@@ -532,7 +532,7 @@ fun Field(
             Text(
                 error,
                 color = PennyPalette.neg,
-                style = TextStyle(fontSize = 12.sp, lineHeight = 17.sp),
+                style = TextStyle(fontFamily = PennyFonts, fontSize = 12.sp, lineHeight = 17.sp),
                 modifier = Modifier.padding(start = 2.dp, top = 6.dp),
             )
         } else if (hint != null) {
@@ -573,7 +573,7 @@ fun Avatar(
                 .then(clickable),
             contentAlignment = Alignment.Center,
         ) {
-            Text(initials, color = PennyPalette.onBlush, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W800))
+            Text(initials, color = PennyPalette.onBlush, style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W800))
         }
     }
 }
@@ -624,7 +624,7 @@ fun BottomNavBar(current: PennyTab, onSelect: (PennyTab) -> Unit, tag: String? =
                     Text(
                         tab.label,
                         color = if (selected) PennyPalette.ink else PennyPalette.muted,
-                        style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.W700),
+                        style = TextStyle(fontFamily = PennyFonts, fontSize = 12.sp, fontWeight = FontWeight.W700),
                     )
                 }
             }
@@ -708,7 +708,7 @@ fun ConfirmModal(
                     }
                     Spacer(Modifier.height(14.dp))
                 }
-                Text(title, style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.W800))
+                Text(title, style = TextStyle(fontFamily = PennyFonts, fontSize = 20.sp, fontWeight = FontWeight.W800))
                 body?.invoke(this)
             }
         }
@@ -773,12 +773,12 @@ fun ToastBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(message, color = PennyPalette.bg, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W600), modifier = Modifier.weight(1f))
+        Text(message, color = PennyPalette.bg, style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W600), modifier = Modifier.weight(1f))
         if (actionLabel != null && onAction != null) {
             Text(
                 actionLabel,
                 color = Color(0xFFF1C6C6),
-                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.W800),
+                style = TextStyle(fontFamily = PennyFonts, fontSize = 13.sp, fontWeight = FontWeight.W800),
                 modifier = Modifier
                     .tag(tag?.let { "$it-action" })
                     .clip(RoundedCornerShape(8.dp))
@@ -810,9 +810,9 @@ fun NavBar(
             IconBtn(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, tag = "back")
         }
         leading?.invoke()
-        Text(title, style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.W800), modifier = Modifier.weight(1f))
+        Text(title, style = TextStyle(fontFamily = PennyFonts, fontSize = 18.sp, fontWeight = FontWeight.W800), modifier = Modifier.weight(1f))
         if (side != null) {
-            Text(side, color = sideColor, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.W800))
+            Text(side, color = sideColor, style = TextStyle(fontFamily = PennyFonts, fontSize = 12.sp, fontWeight = FontWeight.W800))
         }
         trailing?.invoke()
     }

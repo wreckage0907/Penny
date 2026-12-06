@@ -95,7 +95,7 @@ private fun BrandMark(height: Int = 52) {
 private fun AuthHeading(title: String, subtitle: String) {
     Text(
         title,
-        style = TextStyle(fontSize = 27.sp, fontWeight = FontWeight.W800, letterSpacing = (-0.8).sp),
+        style = TextStyle(fontFamily = PennyFonts, fontSize = 27.sp, fontWeight = FontWeight.W800, letterSpacing = (-0.8).sp),
         modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
     )
     Text(subtitle, color = PennyPalette.muted, style = PennyType.secondaryPlain)

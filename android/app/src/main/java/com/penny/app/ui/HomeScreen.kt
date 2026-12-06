@@ -280,7 +280,7 @@ private fun HomeHero(summary: PlanSummary) {
             Text(
                 "${Inr.plain(summary.sipRecorded)} SIP recorded · ${Inr.plain(summary.unallocated)} remains unallocated",
                 color = PennyPalette.bg.copy(alpha = 0.80f),
-                style = TextStyle(fontSize = 11.sp, lineHeight = 16.sp),
+                style = TextStyle(fontFamily = PennyFonts, fontSize = 11.sp, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
@@ -296,11 +296,11 @@ private fun androidx.compose.foundation.layout.RowScope.HeroSplit(label: String,
     ) {
         Icon(icon, contentDescription = null, tint = PennyPalette.bg.copy(alpha = 0.82f), modifier = Modifier.size(14.dp))
         Column {
-            Text(label, color = PennyPalette.bg.copy(alpha = 0.82f), style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.W700))
+            Text(label, color = PennyPalette.bg.copy(alpha = 0.82f), style = TextStyle(fontFamily = PennyFonts, fontSize = 11.sp, fontWeight = FontWeight.W700))
             Text(
                 amount,
                 color = PennyPalette.bg,
-                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.W800).merge(MoneyStyle),
+                style = TextStyle(fontFamily = PennyFonts, fontSize = 15.sp, fontWeight = FontWeight.W800).merge(MoneyStyle),
                 modifier = Modifier.padding(top = 3.dp),
             )
         }
@@ -322,7 +322,7 @@ private fun ContinueLearning(
                 Eyebrow("Continue learning")
                 Text(
                     card.title,
-                    style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.W800),
+                    style = TextStyle(fontFamily = PennyFonts, fontSize = 15.sp, fontWeight = FontWeight.W800),
                     modifier = Modifier.padding(top = 5.dp),
                 )
                 Text(
@@ -354,7 +354,7 @@ private fun FirstRun(learn: LearnState, lessonTitles: List<String>, navigate: (S
             ) {
                 Icon(Icons.Filled.Wallet, contentDescription = null, tint = PennyPalette.brand, modifier = Modifier.size(34.dp))
             }
-            Text("No activity yet", style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.W800), modifier = Modifier.padding(top = 16.dp))
+            Text("No activity yet", style = TextStyle(fontFamily = PennyFonts, fontSize = 20.sp, fontWeight = FontWeight.W800), modifier = Modifier.padding(top = 16.dp))
             Text(
                 "Add income or your first expense. Penny will calculate cashflow, categories, and your 50/30/20 plan from there.",
                 color = PennyPalette.muted,
@@ -371,7 +371,7 @@ private fun FirstRun(learn: LearnState, lessonTitles: List<String>, navigate: (S
             Eyebrow("Start with the basics")
             Text(
                 card.title,
-                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.W800),
+                style = TextStyle(fontFamily = PennyFonts, fontSize = 15.sp, fontWeight = FontWeight.W800),
                 modifier = Modifier.padding(top = 5.dp).tag("home-empty-lesson-title"),
             )
             Text(

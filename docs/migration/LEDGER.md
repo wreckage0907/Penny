@@ -91,7 +91,9 @@ with a JVM test that fails on the old behaviour (JVM 360, e2e 72/72):
 The v2.1 artboard specifies Inter (`.lavish/penny-v21-artboard.html`); the
 native app now bundles five static TTFs (400, 600, 700, 800, 900) in
 `android/app/src/main/res/font/` and applies `PennyFonts` to every `PennyType`
-style, so `MaterialTheme` typography and inherited ad-hoc styles use it too.
+style, every explicit `TextStyle(...)` in the UI, and `MoneyStyle` itself (so
+`.merge(MoneyStyle)` money labels keep Inter and tnum). `MaterialTheme`
+typography derives from `PennyType`.
 The files come from the Google Fonts CSS API under the SIL Open Font License;
 the licence text ships as `res/raw/inter_ofl.txt`. Flutter's three Google fonts
 (DM Sans, Poppins, Darker Grotesque) are pre-v2.1 and intentionally not carried
