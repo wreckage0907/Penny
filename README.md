@@ -105,14 +105,16 @@
       <pre><code>git clone https://github.com/wreckage0907/Penny.git</code></pre>
       <li><b>Navigate to the project directory</b></li>
       <pre><code> cd Penny</code></pre>
-      <li><b>Navigate to the backend directory and run</b></li>
-      <pre><code> pip install -r requirements.txt</code></pre>
+      <li><b>Set up and run the Penny API locally</b> (FastAPI + Postgres) — full instructions in <code>backend/penny_api/README.md</code></li>
+      <pre><code>cd backend
+python3 -m venv penny_api/.venv
+penny_api/.venv/bin/pip install -r penny_api/requirements.txt
+docker compose -f penny_api/docker-compose.yml up -d --wait
+PENNY_JWT_SECRET=dev-only-secret-at-least-32-characters \
+  penny_api/.venv/bin/uvicorn penny_api.main:create_app --factory --host 0.0.0.0 --port 8000</code></pre>
+      <li><b>Optional:</b> add <code>GEMINI_API_KEY</code> to the gitignored repo-root <code>.env</code> and source it before uvicorn to enable Penny AI (see <code>backend/penny_api/README.md</code>).</li>
       <li><b>Navigate to the mobile directory and run </b></li>
       <pre><code> flutter pub get</code></pre>
-      <li><b>Update .env in both /mobile & /backend</b></li>
-      <li><b>Ensure you get the serviceAccountKeys from firebase for /backend & /mobile</b></li>
-      <li><b>Run this in one terminal at the backend directory</b>
-      <pre><code>python3 main.py</code></pre></li>
       <li><b>Run this in another terminal at the mobile directory</b></li>
       <pre><code>flutter run</code></pre>
    </ol>

@@ -110,8 +110,10 @@ The maintainer chose **FastAPI + Postgres** over Firebase or Supabase. The new
 API lives in `backend/penny_api/` (SQLAlchemy 2 + psycopg 3, local Postgres
 via `backend/penny_api/docker-compose.yml`). The legacy Firebase app
 (`backend/main.py`, `routers/`) is left untouched until every surface is
-ported. Existing Firestore data is NOT migrated (no credentials in this
-clone); that is a separate decision if it's ever wanted.
+ported (superseded 2026-12-06: every surface is ported and the legacy app is
+deleted — see "Legacy backend deletion" below). Existing Firestore data is NOT
+migrated (no credentials in this clone); that is a separate decision if it's
+ever wanted.
 
 | Slice | Surface | Status | Notes |
 |---|---|---|---|
