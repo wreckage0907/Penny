@@ -9,8 +9,14 @@ if [ -z "${LANG:-}" ]; then
 fi
 
 # JDK 17: Gradle 8.13 cannot run on newer JDKs (the Studio JBR is 25).
-# Explicit JAVA_HOME, then Homebrew (arm64/Intel), T3 Ubuntu and distro
-# JDK locations, then macOS java_home so Linux worktrees work unaided.
+# Keep an inherited JAVA_HOME only if it is a JDK 17; Homebrew on macOS used to
+# override a stale/JBR JAVA_HOME, so fall back to discovery when it is not 17.
+if [ -n "${JAVA_HOME:-}" ]; then
+    java_major="$(sed -n 's/^JAVA_VERSION="\([^".]*\).*/\1/p' "${JAVA_HOME}/release" 2>/dev/null || true)"
+    if [ "$java_major" != "17" ] || [ ! -x "${JAVA_HOME}/bin/java" ]; then
+        JAVA_HOME=""
+    fi
+fi
 if [ -z "${JAVA_HOME:-}" ]; then
     for p in \
         /opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home \
@@ -26,7 +32,9 @@ if [ -z "${JAVA_HOME:-}" ]; then
 fi
 if [ -z "${JAVA_HOME:-}" ] && [ -x /usr/libexec/java_home ]; then
     JH="$(/usr/libexec/java_home -v 17 2>/dev/null || true)"
-    [ -n "$JH" ] && JAVA_HOME="$JH"
+    if [ -n "$JH" ]; then
+        JAVA_HOME="$JH"
+    fi
 fi
 if [ -z "${JAVA_HOME:-}" ]; then
     echo "env.sh: no JDK 17 found — set JAVA_HOME or install JDK 17" >&2
