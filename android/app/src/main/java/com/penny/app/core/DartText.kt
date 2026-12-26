@@ -32,9 +32,9 @@ internal object DartText {
 
     /** Dart `String.trim` whitespace (same set `int.parse` strips). */
     fun isTrimWhitespace(c: Char): Boolean = when (c) {
-        '\t', '\n', '\u000B', '\u000C', '\r', ' ', '\u0085', ' ', ' ',
-        ' ', ' ', ' ', ' ', '　', '﻿' -> true
-        in ' '..' ' -> true
+        '\t', '\n', '\u000B', '\u000C', '\r', ' ', '\u0085', '\u00A0', '\u1680',
+        '\u2028', '\u2029', '\u202F', '\u205F', '\u3000', '\uFEFF' -> true
+        in '\u2000'..'\u200A' -> true
         else -> false
     }
 
