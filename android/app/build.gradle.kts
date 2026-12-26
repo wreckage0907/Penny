@@ -48,6 +48,17 @@ android {
         compose = true
         buildConfig = true
     }
+
+    lint {
+        // Existing warnings are baselined; new lint errors fail lintDebug.
+        baseline = file("lint-baseline.xml")
+    }
+}
+
+// CI's android-unit job runs `./gradlew test assembleDebug` (ci.yml); attaching
+// lintDebug to assembleDebug keeps local, run.sh and CI verification identical.
+tasks.matching { it.name == "assembleDebug" }.configureEach {
+    dependsOn("lintDebug")
 }
 
 fun pennyApiUrl(): String {
