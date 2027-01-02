@@ -30,18 +30,17 @@
     </tr>
     <tr>
       <td>Chatbot</td>
-      <td>Penny's RAG-powered Chatbot, built on Gemini's natural language processing, is your 24/7 financial advisor. From clarifying course content to providing real-world financial advice, get instant, accurate answers tailored to your unique situation.</td>
+      <td>Penny AI sends the numbers your budget screen already shows to Gemini and answers questions about them. Anything it proposes moving money into needs your tap on Confirm first.</td>
       <td>
         <ul>
-          <li>24/7 financial advice</li>
-          <li>Instant, accurate answers</li>
-          <li>Tailored to your situation</li>
+          <li>Answers grounded in your own month's numbers</li>
+          <li>Confirm-before-acting money proposals</li>
         </ul>
       </td>
     </tr>
     <tr>
       <td>Practice</td>
-      <td>Penny's Practice section generates real-time, interactive questions using the Gemini API. These tailored challenges reinforce your learning, ensuring you're not just memorizing facts, but truly understanding financial concepts.</td>
+      <td>Penny's Practice section quizzes you with a shipped question bank tied to each course chapter, so you can check you understood the lesson before moving on.</td>
       <td>
         <ul>
           <li>Real-time, interactive questions</li>
@@ -69,17 +68,6 @@
           <li>Risk-free investing practice</li>
           <li>Live stock data</li>
           <li>Hone investing skills</li>
-        </ul>
-      </td>
-    </tr>
-    <tr>
-      <td>News</td>
-      <td>Stay informed with Penny's News section. Get live updates on the latest financial news, trends, and insights. Whether it's market movements, economic policies, or personal finance tips, you'll never miss a beat.</td>
-      <td>
-        <ul>
-          <li>Live financial updates</li>
-          <li>Latest trends and insights</li>
-          <li>Comprehensive coverage</li>
         </ul>
       </td>
     </tr>
