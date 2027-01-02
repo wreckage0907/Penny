@@ -65,7 +65,7 @@ Penny is a personal-finance app. This is a monorepo of self-contained components
 
 ## Ask the maintainer first
 
-- Backend API contract or Firestore data shapes (users' data lives there).
-- Auth flows, Firebase config, secrets.
+- Backend API contract or Postgres data shapes (users' data lives there).
+- Auth flows, deployment config, secrets.
 - `applicationId`, signing, manifest permissions.
 - CI workflows, hooks, scripts (the loop itself).
